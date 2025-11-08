@@ -1,0 +1,369 @@
+#include <zephyr/kernel.h>
+#include "flowerbed.h"
+
+LOG_MODULE_REGISTER(igc_flowerbed, CONFIG_IGC_FLOWERBED_LOG_LEVEL);
+
+struct flowerbed_t flowerbeds[5];
+#define FLOWERBED_LENGTH (sizeof(flowerbeds) / sizeof(flowerbed_t))
+
+int flowerbed_create(struct flowerbed_t **fb)
+{
+  int i = 0;
+  for ( ; i < FLOWERBED_LENGTH; i++)
+  {
+    if (flowerbeds[i].id == 0xff)
+    {
+      break;
+    }
+  }
+  if (i >= FLOWERBED_LENGTH)
+  {
+    return -1;
+  }
+  *fb = &flowerbeds[i];
+
+  uint8_t id = 0;
+  bool found;
+  do 
+  {
+    found = false;
+    if (id >= 0xff)
+    {
+        return -2;
+    }
+    for (int i = 0; i < FLOWERBED_LENGTH; i++)
+    {
+      if (id == flowerbeds[i].id)
+      {
+        ++id;
+        found = true;
+        break;
+      }
+    }
+  }
+  while (found);
+
+  *fb->id = id;
+
+  return 0;
+}
+
+int flowerbed_find_by_id(uint8_t id, struct flowerbed_t** fb)
+{
+    for (int i = 0; i < FLOWERBED_LENGTH; i++)
+    {
+        if (flowerbeds[i].id == id)
+        {
+            *fb = &flowerbeds[i];
+            return 0;
+        }
+    }
+
+    return -1;
+}
+
+int flowerbed_add_valve(struct flowerbed_t *fb, struct valve_t *valve, int8_t valve_pos)
+{
+  int i = 0;
+  for ( ; i < FLOWERBED_VALVES_SIZE; i++)
+  {
+    if (fb->valves[i].valve_id == 0xff)
+    {
+      fb->valves[i].valve_id = valve->id;
+      fb->valves[i].position = valve_pos;
+      return 0;
+    }
+  }
+  return -1;
+}
+
+int flowerbed_remove_valve(struct flowerbed_t *fb, struct valve_t *valve)
+{
+  for (int i = 0; i < FLOWERBED_VALVES_SIZE; i++)
+  {
+    if (fb->valves[i].valve_id == valve->id)
+    {
+      fb->valves[i].valve_id = 0xff;
+    }
+  }
+  return 0;
+}
+
+int flowerbed_add_soil_probe(struct flowerbed_t *fb, struct soil_probe_t *probe)
+{
+  for (int i = 0; i < FLOWERBED_PROBES_SIZE; i++)
+  {
+    if (fb->soilprobes[i] == 0xff)
+    {
+      fb->soilprobes[i] = probe->id;
+      return 0;
+    }
+  }
+
+  return -1;
+}
+
+int flowerbed_remove_soil_probe(struct flowerbed_t *fb, struct soil_probe_t *probe)
+{
+  int i = 0;
+  for ( ; i < FLOWERBED_PROBES_SIZE; i++)
+  {
+    if (fb->soilprobes[i] == probe->id)
+    {
+      fb->soilprobes[i] = 0xff;
+    }
+  }
+  return 0;
+}
+
+int flowerbed_calculate_soil_readout(struct flowerbed_t *fb, uint16_t *measurements, size_t size, uint16_t *measurement)
+{
+  uint16_t result;
+  if (!size)
+  {
+    return 1;
+  }
+  switch (fb->threshhold_strategy)
+  {
+    case MIN:
+      result = measurements[0]
+      for (int i = 1; i < size)
+      {
+        if (measurements[i] < result)
+        {
+          result = measurements[i];
+        }
+      }
+      break;
+    case MAX:
+      result = measurements[0]
+      for (int i = 1; i < size)
+      {
+        if (measurements[i] > result)
+        {
+          result = measurements[i];
+        }
+      }
+      break;
+    case AVG:
+      uint32_t sum = 0;
+      for (int i = 0; i < size; i++)
+      {
+        sum += measurements[i];
+      }
+      result = sum / size;
+      break;
+  }
+  *measurement = result;
+  return 0;
+}
+
+int flowerbed_read_soil_humidity(struct flowerbed_t *fb, uint16_t *measurement)
+{
+  int err;
+  uint8_t probe_count = 0;
+  uint8_t probe_count_total = 0;
+  struct soil_probe_t *probes[FLOWERBED_PROBES_SIZE];
+  for (int i = 0; i < FLOWERBED_PROBES_SIZE; i++)
+  {
+    if (fb->soilprobes[i] == 0xff)
+    {
+      continue;
+    }
+    ++probe_count_total;
+
+    struct soil_probe_t *probe;
+    err = soil_probe_get_by_id(fb->soilprobes[i], &probe);
+    if (err)
+    {
+      LOG_ERR("Could not find soil probe for id 0x%02x, err: %d", fb->soilprobes[i], err);
+      continue;
+    }
+    err = soil_probe_start_measurement(probe);
+    if (err)
+    {
+      LOG_ERR("Could not start measurement for soil probe with id 0x%02x, err: %d", probe->id, err);
+      continue;
+    }
+    probes[probe_count++] = probe;
+  }
+
+  if (probe_count_total == 0)
+  {
+    LOG_DBG("Flowerbed 0x%02x has no soil probes.");
+    return 1;
+  }
+
+  uint16_t measurements[FLOWERBED_PROBES_SIZE];
+  uint8_t m_count = 0;
+  if (probe_count == 0)
+  {
+    LOG_ERR("Could not read the state of any soil probe.");
+    return -1;
+  }
+
+  for (int i = 0; i < probe_count; i++)
+  {
+    err = soil_probe_read(probes[i], &measurements[m_count]);
+    if (err)
+    {
+      LOG_ERR("Failed to read soil probe 0x%02x, err: ", probes[i].id, err);
+      continue;
+    }
+    probes[m_count] = probes[i];
+    m_count++;
+  }
+
+  if (!probe_count)
+  {
+    LOG_ERR("Failed to successfully read any soil probe.");
+    return -2;
+  }
+
+  for (int i = 0; i < m_count; i++)
+  {
+    soil_probe_normalize_measurement(probes[i], &measurement[i]);
+  }
+
+  return flowerbed_calculate_soil_readout(fb, measurements, m_count, measurement);
+}
+
+int flowerbed_prepare_valves(struct flowerbed_t *fb)
+{
+  LOG_INFO("Preparing valves for flowerbed %d", fb->id);
+  int err = valve_discover();
+  if (err)
+  {
+    LOG_ERR("Could not discover valves, err: %d", err);
+  }
+
+  // Check if all necessary valves were discovered
+  bool complete = true;
+  for (uint16_t i = 0; i < FLOWERBED_VALVES_SIZE; i++)
+  {
+    uint16_t id = fb->valves[i].valve_id;
+    if (fb->valves[i].valve_id != 0xff)
+    {
+      struct valve_t *v;
+      err = valve_get_by_id(id, &v);
+      if (err || !v->available)
+      {
+        complete = false;
+        LOG_ERR("Valve 0x%02x required for flowerbed %d not available, err: %d; available: %d", err);
+      }
+  }
+
+  if (!complete)
+  {
+    return -1;
+  }
+
+  struct valve_status_t status;
+  for (uint16_t i = 0; i < FLOWERBED_VALVES_SIZE; i++)
+  {
+    uint16_t id = fb->valves[i].valve_id;
+    if (fb->valves[i].valve_id != 0xff)
+    {
+      struct valve_t *v;
+      err = valve_get_by_id(id, &v);
+      if (err)
+      {
+        return -1;
+      }
+
+      err = valve_status(v, &status);
+      if (err)
+      {
+        LOG_ERR("Could not read status of valve 0x%02x, err: %d", v->id, err);
+        return -2;
+      }
+
+      if (status.motor_err)
+      {
+        LOG_ERR("Issue with valve 0x%02x motor detected", v->id);
+        return -3;
+      }
+
+      if (!status.motor_calibrated)
+      {
+        err = valve_calibrate(v);
+        if (err)
+        {
+          LOG_ERR("Failed to start calibration of valve 0x%02x, err: %d", v->id, err);
+          return -3;
+        }
+        status.reg = 0;
+        status.motor_calibrating = 1;
+
+        err = valve_poll_status(v, status.reg, 0, &status, K_MINUTES(2));
+        if (err)
+        {
+          LOG_ERR("Failed to polll valve 0x%02x after calibration, err: %d", v->id, err);
+          return -4;
+        }
+        if (status.motor_err || !status.motor_calibrated)
+        {
+          LOG_ERR("Calibrating valve 0x%02x failed.", v->id);
+          return -5;
+        }
+      }
+
+      err = valve_write(v, fb->valves[i].position);
+      if (err)
+      {
+        LOG_ERR("Setting valve 0x%02x to position %d failed, err: %d", v->id, fb->valves[i].position, err);
+        return -6;
+      }
+
+      status.reg = 0;
+      status.motor_running = 1;
+      err = valve_poll_status(v, status.reg, 0, &status, K_MINUTES(1));
+      if (err)
+      {
+        LOG_ERR("Failed to position valve 0x%02x, err: %d", v->id, err);
+        return -7;
+      }
+    }
+  }
+
+  return 0;
+}
+
+int flowerbed_remove(struct flowerbed_t* fb)
+{
+  int i = 0;
+  for ( ; i < FLOWERBED_LENGTH; i++)
+  {
+    if (flowerbeds[i].id = fb->id)
+    {
+        break;
+    }
+  }
+  if (i >= FLOWERBED_LENGTH)
+  {
+    return -1;
+  }
+  
+  flowerbeds[i].id = 0xff;
+
+  return 0;
+}
+
+int flowerbeds_init()
+{
+  for (int i = 0; i < sizeof(flowerbeds) / sizeof(struct flowerbed_t); i++)
+  {
+    flowerbeds[i].id = 0xff;
+    for (int j = 0; j < FLOWERBED_VALVES_SIZE)
+    {
+        flowerbeds[i].valves[j].valve_id = 0xff;
+    }
+    for (int j = 0; j < FLOWERBED_PROBES_SIZE)
+    {
+        flowerbeds[i].soilprobes[j] = 0xff;
+    }
+  }
+  return 0;
+}
+
+SYS_INIT(flowerbeds_init, APPLICATION, 32);

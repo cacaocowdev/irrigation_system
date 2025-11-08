@@ -1,0 +1,105 @@
+/ {
+  aliases {
+    rtc = &rtc;
+  };
+
+  gpio_keys {
+    button1: button {
+      label = "Button 1";
+      gpios = <&gpiob 15 GPIO_ACTIVE_LOW>;
+    };
+    button2: button {
+      label = "Button 2";
+      gpios = <&gpiob 10 GPIO_ACTIVE_LOW>;
+    };
+    button3: button {
+      label = "Button 3";
+      gpios = <&gpiob 2 GPIO_ACTIVE_LOW>;
+    };
+    button4: button {
+      label = "Button 4";
+      gpios = <&gpioa 9 GPIO_ACTIVE_LOW>;
+    };
+  };
+};
+
+//&usart2 { // TX: PA2, RX: PA3
+
+&usart1 { // TX: PA9, RX: PA10
+  status = "okay";
+  current-speed = <19200>;
+  modbus0 {
+    compatible = "zephyr,modbus-serial";
+    status = "okay";
+    de-gpios = <&gpiob 3 GPIO_ACTIVE_HIGH>;
+    re-gpios = <&gpiob 4 GPIO_ACTIVE_LOW>;
+  };
+};
+
+&zephyr_udc0 {
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+	};
+};
+
+&i2c3 { //SDA: PC1, SCL: PC0
+  status = "okay";
+  pinctrl-0 = <&i2c3_scl_pc0 &i2c3_sda_pc1>;
+  pinctrl-names = "default";
+  // adc
+  // memory
+};
+
+&spi1 {
+  status = "disabled";
+  //pinctrl-0 = <&spi1_sck_pb3 &spi1_miso_pb4 &spi1_mosi_pb5>;
+  wifi: nrf7002@1 {
+    compatible = "nordic,nrf7002-spi";
+    status = "disabled";
+    reg = <1>;
+    iovdd-ctrl-gpios = <&gpiob 6 GPIO_ACTIVE_HIGH>;
+    bucken-gpios = <&gpioa 5 GPIO_ACTIVE_HIGH>;
+    host-irq-gpios = <&gpioa 6 GPIO_ACTIVE_HIGH>;
+    wlan0: wlan {
+      compatible = "nordic,wlan";
+    };
+  };
+  // external spi CS PC9
+};
+   
+&usart3 {
+  pinctrl-0 = <&usart3_tx_pb8 &usart3_rx_pb9 &usart3_cts_pb13 &usart3_rts_pb14>;
+  // int out pc5
+  // int in pc6
+};
+
+/* misc
+  PWR_BTN = PC8
+*/
+
+/*
+  power supply board
+  +12V EN PA8
+  +24V EN PB1
+  STAT1 = PA7
+  STAT2 = PB12
+  
+  CH_TERM_EN = PC7
+
+  BAT_BAL_PWM = PA15
+  BAT_BAL_EN = PB7
+
+  BAT_SEL_EN = PC11
+  BAT_SEL_A = PD2   
+  BAT_SEL_B = PC12 
+  BAT_SEL_C = PC10   
+  
+*/
+
+/*
+  Sensors
+  Sensor 1 IN = PA0, EN = PC13
+  Sensor 2 IN = PA4, EN = PA1
+  Sensor 3 IN = PB0, EN = PC2
+  Sensor 4 EN = PC3
+*/

@@ -1,0 +1,34 @@
+source "Kconfig.zephyr"
+
+menuconfig IGC_VALVE
+  bool "Irrigation Controller Valve"
+
+if IGC_VALVE
+module = IGC_VALVE
+module-str = Irrigation Controller Valve
+
+source "subsys/logging/Kconfig.template.log_config"
+
+endif
+
+menuconfig IGC_SOIL_PROBE
+  bool "Irrigation Controller Soil Probe"
+
+if IGC_SOIL_PROBE
+module = IGC_SOIL_PROBE
+module-str = Irrigation Controller Soil Probe
+
+source "subsys/logging/Kconfig.template.log_config"
+
+endif
+
+menuconfig IGC_FLOWERBED
+  bool "Irrigation Controller Soil Probe"
+
+if IGC_FLOWERBED
+module = IGC_FLOWERBED
+module-str = Irrigation Controller Flowerbed
+
+source "subsys/logging/Kconfig.template.log_config"
+
+endif
