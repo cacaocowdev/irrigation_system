@@ -9,7 +9,8 @@ zephyr_include_directories(include)
 target_sources(app PRIVATE
   src/main.c
   src/igc_modbus.c
-  src/igc_shell.c
+  src/shell/igc_shell.c
+  src/shell/igc_shell_common.c
   src/igc_rtc.c
   src/soil_probe.c
   src/flowerbed.c

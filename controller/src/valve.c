@@ -176,29 +176,32 @@ error_t valve_status(struct valve_t *valve, struct valve_status_t *status)
 error_t valve_poll_status(struct valve_t *valve, uint16_t status_mask, uint16_t value, struct valve_status_t *status_out, k_timeout_t timeout)
 {
   int err;
-  bool satisfied;
+  bool satisfied = false;
   struct valve_status_t status;
-  k_timeout_t end = sys_timepoint_calc(timeout);
+  k_timepoint_t end = sys_timepoint_calc(timeout);
   do {
-    err = valve_status(v, &status);
+    err = valve_status(valve, &status);
     if (err)
     {
       LOG_ERR("Failed to poll status of valve 0x%02x, err: %d", valve->id, err);
       return -1;
     }
-    if (status.reg & status_mask == value)
+    if ((status.reg & status_mask) == value)
     {
-      statisfied = true;
+      satisfied = true;
       break;
     }
     
-    timeout = sys_timepoint_timeout(end);
-    if (K_TIMEOUT_EQ(timeout, K_NO_WAIT))
+    if (sys_timepoint_expired(end))
     {
       return -2;
     }
-    k_sleep(K_SECONDS(1));
-  } while (!satisfied)
+
+    k_timeout_t sleep = K_SECONDS(1);
+    k_timeout_t max_sleep = sys_timepoint_timeout(end);
+
+    k_sleep(sleep.ticks < max_sleep.ticks ? sleep : max_sleep);
+  } while (!satisfied);
 
   if (status_out != NULL)
   {

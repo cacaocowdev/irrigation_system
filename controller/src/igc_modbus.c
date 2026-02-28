@@ -1,5 +1,6 @@
 #include <zephyr/kernel.h>
 #include <zephyr/modbus/modbus.h>
+#include "igc_modbus.h"
 
 #define MODBUS_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(zephyr_modbus_serial)
 
@@ -11,7 +12,7 @@ const static struct modbus_iface_param client_param = {
   .serial = {
     .baud = 19200,
     .parity = UART_CFG_PARITY_NONE,
-    .stop_bits_client = UART_CFG_STOP_BITS_1,
+    .stop_bits = UART_CFG_STOP_BITS_1,
   },
 };
 

@@ -1,5 +1,9 @@
 #include "valve.h"
 #include "soil_probe.h"
+#include "common.h"
+
+#ifndef __IGC_FLOWERBED_H__
+#define __IGC_FLOWERBED_H__
 
 enum threshold_strategy_t 
 {
@@ -36,3 +40,5 @@ int flowerbed_calculate_soil_readout(struct flowerbed_t *fb, uint16_t *measureme
 int flowerbed_read_soil_humidity(struct flowerbed_t *fb, uint16_t *measurement);
 int flowerbed_prepare_valves(struct flowerbed_t *fb);
 int flowerbed_remove(struct flowerbed_t* fb);
+
+#endif // __IGC_FLOWERBED_H__

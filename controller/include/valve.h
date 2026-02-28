@@ -1,3 +1,8 @@
+#include "common.h"
+
+#ifndef __IGC_VALVE_H__
+#define __IGC_VALVE_H__
+
 #define ADDRESS_RANGE_MIN 0x0f
 #define ADDRESS_RANGE_MAX (0x0f + 16)
 #define ADDRESS_RANGE (ADDRESS_RANGE_MAX - ADDRESS_RANGE_MIN + 1)
@@ -61,10 +66,10 @@ error_t valve_clear_motor_error(struct valve_t *valve);
 
 error_t valve_remove(struct valve_t *valve);
 
-error_t valve_poll_status(struct valve_t *valve, uint16_t status_mask, uint16_t value);
-
 error_t valve_read_register(struct valve_t *valve, uint16_t reg, uint16_t *data);
 error_t valve_write_coil(struct valve_t *valve, uint16_t reg, bool data);
 error_t valve_write_register(struct valve_t *valve, uint16_t reg, uint16_t value);
 
 error_t valve_poll_status(struct valve_t *valve, uint16_t status_mask, uint16_t value, struct valve_status_t *status_out, k_timeout_t timeout);
+
+#endif // __IGC_VALVE_H__

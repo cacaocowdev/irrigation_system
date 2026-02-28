@@ -1,3 +1,8 @@
+#include "common.h"
+
+#ifndef __IGC_SOIL_PROBE_H__
+#define __IGC_SOIL_PROBE_H__
+
 #define ADDRESS_RANGE_MIN 0x0f
 #define ADDRESS_RANGE_MAX (0x0f + 16)
 #define ADDRESS_RANGE (ADDRESS_RANGE_MAX - ADDRESS_RANGE_MIN + 1)
@@ -30,3 +35,5 @@ error_t soil_probe_read(struct soil_probe_t *soil_probe, uint16_t *measurement);
 error_t soil_probe_remove(struct soil_probe_t *soil_probe);
 
 error_t soil_probe_normalize_measurement(struct soil_probe_t *soil_probe, uint16_t *measurement);
+
+#endif // __IGC_SOIL_PROBE_H__

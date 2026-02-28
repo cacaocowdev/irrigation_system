@@ -1,10 +1,12 @@
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 #include "flowerbed.h"
+#include <zephyr/init.h>
 
 LOG_MODULE_REGISTER(igc_flowerbed, CONFIG_IGC_FLOWERBED_LOG_LEVEL);
 
 struct flowerbed_t flowerbeds[5];
-#define FLOWERBED_LENGTH (sizeof(flowerbeds) / sizeof(flowerbed_t))
+#define FLOWERBED_LENGTH (sizeof(flowerbeds) / sizeof(struct flowerbed_t))
 
 int flowerbed_create(struct flowerbed_t **fb)
 {
@@ -43,7 +45,7 @@ int flowerbed_create(struct flowerbed_t **fb)
   }
   while (found);
 
-  *fb->id = id;
+  (*fb)->id = id;
 
   return 0;
 }
@@ -123,11 +125,11 @@ int flowerbed_calculate_soil_readout(struct flowerbed_t *fb, uint16_t *measureme
   {
     return 1;
   }
-  switch (fb->threshhold_strategy)
+  switch (fb->threshold_strategy)
   {
     case MIN:
-      result = measurements[0]
-      for (int i = 1; i < size)
+      result = measurements[0];
+      for (int i = 1; i < size; i++)
       {
         if (measurements[i] < result)
         {
@@ -136,8 +138,8 @@ int flowerbed_calculate_soil_readout(struct flowerbed_t *fb, uint16_t *measureme
       }
       break;
     case MAX:
-      result = measurements[0]
-      for (int i = 1; i < size)
+      result = measurements[0];
+      for (int i = 1; i < size; i++)
       {
         if (measurements[i] > result)
         {
@@ -146,6 +148,7 @@ int flowerbed_calculate_soil_readout(struct flowerbed_t *fb, uint16_t *measureme
       }
       break;
     case AVG:
+    default:
       uint32_t sum = 0;
       for (int i = 0; i < size; i++)
       {
@@ -190,7 +193,7 @@ int flowerbed_read_soil_humidity(struct flowerbed_t *fb, uint16_t *measurement)
 
   if (probe_count_total == 0)
   {
-    LOG_DBG("Flowerbed 0x%02x has no soil probes.");
+    LOG_DBG("Flowerbed 0x%02x has no soil probes.", fb->id);
     return 1;
   }
 
@@ -207,7 +210,7 @@ int flowerbed_read_soil_humidity(struct flowerbed_t *fb, uint16_t *measurement)
     err = soil_probe_read(probes[i], &measurements[m_count]);
     if (err)
     {
-      LOG_ERR("Failed to read soil probe 0x%02x, err: ", probes[i].id, err);
+      LOG_ERR("Failed to read soil probe 0x%02x, err: %d", probes[i]->id, err);
       continue;
     }
     probes[m_count] = probes[i];
@@ -230,7 +233,7 @@ int flowerbed_read_soil_humidity(struct flowerbed_t *fb, uint16_t *measurement)
 
 int flowerbed_prepare_valves(struct flowerbed_t *fb)
 {
-  LOG_INFO("Preparing valves for flowerbed %d", fb->id);
+  LOG_INF("Preparing valves for flowerbed %d", fb->id);
   int err = valve_discover();
   if (err)
   {
@@ -249,8 +252,9 @@ int flowerbed_prepare_valves(struct flowerbed_t *fb)
       if (err || !v->available)
       {
         complete = false;
-        LOG_ERR("Valve 0x%02x required for flowerbed %d not available, err: %d; available: %d", err);
+        LOG_ERR("Valve 0x%02x required for flowerbed %d not available, err: %d; available: %d", fb->valves[i].valve_id, fb->id, err, v->available);
       }
+    }
   }
 
   if (!complete)
@@ -334,7 +338,7 @@ int flowerbed_remove(struct flowerbed_t* fb)
   int i = 0;
   for ( ; i < FLOWERBED_LENGTH; i++)
   {
-    if (flowerbeds[i].id = fb->id)
+    if (flowerbeds[i].id == fb->id)
     {
         break;
     }
@@ -354,11 +358,11 @@ int flowerbeds_init()
   for (int i = 0; i < sizeof(flowerbeds) / sizeof(struct flowerbed_t); i++)
   {
     flowerbeds[i].id = 0xff;
-    for (int j = 0; j < FLOWERBED_VALVES_SIZE)
+    for (int j = 0; j < FLOWERBED_VALVES_SIZE; j++)
     {
         flowerbeds[i].valves[j].valve_id = 0xff;
     }
-    for (int j = 0; j < FLOWERBED_PROBES_SIZE)
+    for (int j = 0; j < FLOWERBED_PROBES_SIZE; j++)
     {
         flowerbeds[i].soilprobes[j] = 0xff;
     }
