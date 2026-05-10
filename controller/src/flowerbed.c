@@ -3,65 +3,36 @@
 #include "flowerbed.h"
 #include <zephyr/init.h>
 
+extern struct k_heap igc_heap;
+
 LOG_MODULE_REGISTER(igc_flowerbed, CONFIG_IGC_FLOWERBED_LOG_LEVEL);
 
-struct flowerbed_t flowerbeds[5];
-#define FLOWERBED_LENGTH (sizeof(flowerbeds) / sizeof(struct flowerbed_t))
+uint8_t idcount = 0;
 
 int flowerbed_create(struct flowerbed_t **fb)
 {
-  int i = 0;
-  for ( ; i < FLOWERBED_LENGTH; i++)
+  if (fb == NULL)
   {
-    if (flowerbeds[i].id == 0xff)
-    {
-      break;
-    }
+    return -3;
   }
-  if (i >= FLOWERBED_LENGTH)
+
+  if (idcount == 0xff)
+  {
+    return -4;
+  }
+
+  struct flowerbed_t *flowerbed = k_heap_alloc(&igc_heap, sizeof(struct flowerbed_t), K_NO_WAIT);
+  if (flowerbed == NULL)
   {
     return -1;
   }
-  *fb = &flowerbeds[i];
 
-  uint8_t id = 0;
-  bool found;
-  do 
-  {
-    found = false;
-    if (id >= 0xff)
-    {
-        return -2;
-    }
-    for (int i = 0; i < FLOWERBED_LENGTH; i++)
-    {
-      if (id == flowerbeds[i].id)
-      {
-        ++id;
-        found = true;
-        break;
-      }
-    }
-  }
-  while (found);
+  memset(flowerbed, 0, sizeof(struct flowerbed_t));
+  flowerbed->id = idcount++;
 
-  (*fb)->id = id;
-
+  *fb = flowerbed;
+  
   return 0;
-}
-
-int flowerbed_find_by_id(uint8_t id, struct flowerbed_t** fb)
-{
-    for (int i = 0; i < FLOWERBED_LENGTH; i++)
-    {
-        if (flowerbeds[i].id == id)
-        {
-            *fb = &flowerbeds[i];
-            return 0;
-        }
-    }
-
-    return -1;
 }
 
 int flowerbed_add_valve(struct flowerbed_t *fb, struct valve_t *valve, int8_t valve_pos)
@@ -175,11 +146,10 @@ int flowerbed_read_soil_humidity(struct flowerbed_t *fb, uint16_t *measurement)
     }
     ++probe_count_total;
 
-    struct soil_probe_t *probe;
-    err = soil_probe_get_by_id(fb->soilprobes[i], &probe);
-    if (err)
+    struct soil_probe_t *probe = soil_probe_get_by_id(fb->soilprobes[i]);
+    if (!probe)
     {
-      LOG_ERR("Could not find soil probe for id 0x%02x, err: %d", fb->soilprobes[i], err);
+      LOG_ERR("Could not find soil probe for id 0x%02x", fb->soilprobes[i]);
       continue;
     }
     err = soil_probe_start_measurement(probe);
@@ -247,12 +217,11 @@ int flowerbed_prepare_valves(struct flowerbed_t *fb)
     uint16_t id = fb->valves[i].valve_id;
     if (fb->valves[i].valve_id != 0xff)
     {
-      struct valve_t *v;
-      err = valve_get_by_id(id, &v);
-      if (err || !v->available)
+      struct valve_t *v = valve_get_by_id(id);
+      if (!v || !v->available)
       {
         complete = false;
-        LOG_ERR("Valve 0x%02x required for flowerbed %d not available, err: %d; available: %d", fb->valves[i].valve_id, fb->id, err, v->available);
+        LOG_ERR("Valve 0x%02x required for flowerbed %d not available; available: %d", fb->valves[i].valve_id, fb->id, v->available);
       }
     }
   }
@@ -268,9 +237,8 @@ int flowerbed_prepare_valves(struct flowerbed_t *fb)
     uint16_t id = fb->valves[i].valve_id;
     if (fb->valves[i].valve_id != 0xff)
     {
-      struct valve_t *v;
-      err = valve_get_by_id(id, &v);
-      if (err)
+      struct valve_t *v = valve_get_by_id(id);
+      if (!v)
       {
         return -1;
       }
@@ -335,39 +303,12 @@ int flowerbed_prepare_valves(struct flowerbed_t *fb)
 
 int flowerbed_remove(struct flowerbed_t* fb)
 {
-  int i = 0;
-  for ( ; i < FLOWERBED_LENGTH; i++)
+  if (fb == NULL)
   {
-    if (flowerbeds[i].id == fb->id)
-    {
-        break;
-    }
+    return -3;
   }
-  if (i >= FLOWERBED_LENGTH)
-  {
-    return -1;
-  }
-  
-  flowerbeds[i].id = 0xff;
+
+  k_heap_free(&igc_heap, fb);
 
   return 0;
 }
-
-int flowerbeds_init()
-{
-  for (int i = 0; i < sizeof(flowerbeds) / sizeof(struct flowerbed_t); i++)
-  {
-    flowerbeds[i].id = 0xff;
-    for (int j = 0; j < FLOWERBED_VALVES_SIZE; j++)
-    {
-        flowerbeds[i].valves[j].valve_id = 0xff;
-    }
-    for (int j = 0; j < FLOWERBED_PROBES_SIZE; j++)
-    {
-        flowerbeds[i].soilprobes[j] = 0xff;
-    }
-  }
-  return 0;
-}
-
-SYS_INIT(flowerbeds_init, APPLICATION, 32);

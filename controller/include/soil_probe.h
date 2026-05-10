@@ -15,6 +15,7 @@
 
 struct soil_probe_t
 {
+  sys_dnode_t node;
   uint16_t id;
   bool available;
 };
@@ -25,7 +26,7 @@ error_t soil_probe_list(struct soil_probe_t **soil_probes, size_t *len, size_t o
 
 error_t soil_probe_count(size_t *len);
 
-error_t soil_probe_get_by_id(uint16_t id, struct soil_probe_t **soil_probe);
+struct soil_probe_t *soil_probe_get_by_id(uint16_t id);
 
 error_t soil_probe_start_measurement(struct soil_probe_t *soil_probe);
 

@@ -32,3 +32,8 @@ module-str = Irrigation Controller Flowerbed
 source "subsys/logging/Kconfig.template.log_config"
 
 endif
+
+module = RTC_TIMER
+module-str = rtc based timer
+
+source "subsys/logging/Kconfig.template.log_config"

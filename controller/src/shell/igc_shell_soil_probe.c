@@ -81,9 +81,8 @@ int cmd_soil_probe_start(const struct shell *sh, size_t argc, char **argv)
     return 0;
   }
 
-  struct soil_probe_t *soil_probe;
-  err = soil_probe_get_by_id(addr, &soil_probe);
-  if (err)
+  struct soil_probe_t *soil_probe = soil_probe_get_by_id(addr);
+  if (soil_probe)
   {
     shell_error(sh, "Could not find soil probe with address: 0x%2x", addr);
     return 0;

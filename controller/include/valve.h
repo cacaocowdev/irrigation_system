@@ -16,6 +16,7 @@
 
 struct valve_t
 {
+  sys_dnode_t node;
   uint16_t id;
   uint8_t positions;
   bool available;
@@ -49,7 +50,7 @@ error_t valve_list(struct valve_t **valves, size_t *len, size_t offset);
 
 error_t valve_count(size_t *len);
 
-error_t valve_get_by_id(uint16_t id, struct valve_t **valve);
+struct valve_t *valve_get_by_id(uint16_t id);
 
 error_t valve_calibrate(struct valve_t * valve);
 

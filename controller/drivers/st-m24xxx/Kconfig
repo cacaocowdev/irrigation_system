@@ -1,0 +1,7 @@
+config EEPROM_M24XXX
+	bool "STM M24xxx I2C EEPROM"
+	default y
+	depends on DT_HAS_STM_M24XXX_ENABLED
+	select I2C
+	help
+	  Enable STM M24xxx i2c EEPROM

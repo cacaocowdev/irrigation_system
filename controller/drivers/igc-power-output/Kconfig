@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+
+menuconfig IGC_POWER_OUTPUT
+        bool "IGC power output driver"
+        default y
+        help
+          Enable support for output driver
+
+if IGC_POWER_OUTPUT
+
+config IGC_POWER_OUTPUT_INIT_PRIORITY
+        int "Power output driver init priority"
+        default 32
+        help
+          Init priority
+
+module = IGC_POWER_OUTPUT
+module-str = igc power output
+source "subsys/logging/Kconfig.template.log_config"
+
+endif

@@ -18,8 +18,8 @@ struct flowerbed_valve_t
   int8_t position;
 };
 
-#define FLOWERBED_VALVES_SIZE 10
-#define FLOWERBED_PROBES_SIZE 10
+#define FLOWERBED_VALVES_SIZE 1
+#define FLOWERBED_PROBES_SIZE 1
 struct flowerbed_t
 {
   uint8_t id;
@@ -31,7 +31,6 @@ struct flowerbed_t
 };
 
 int flowerbed_create(struct flowerbed_t **fb);
-int flowerbed_find_by_id(uint8_t id, struct flowerbed_t** fb);
 int flowerbed_add_valve(struct flowerbed_t *fb, struct valve_t *valve, int8_t valve_pos);
 int flowerbed_remove_valve(struct flowerbed_t *fb, struct valve_t *valve);
 int flowerbed_add_soil_probe(struct flowerbed_t *fb, struct soil_probe_t *probe);

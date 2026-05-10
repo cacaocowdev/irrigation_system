@@ -7,7 +7,22 @@
 
 LOG_MODULE_REGISTER(igc_soil_probe, CONFIG_IGC_SOIL_PROBE_LOG_LEVEL);
 
-static struct soil_probe_t list[ADDRESS_RANGE_MAX - ADDRESS_RANGE_MIN + 1];
+extern struct k_heap igc_heap;
+static sys_dlist_t _soil_probe_list = SYS_DLIST_STATIC_INIT(&_soil_probe_list);
+
+struct soil_probe_t *soil_probe_get_by_id(uint16_t id)
+{
+  struct soil_probe_t * sp_peek;
+  SYS_DLIST_FOR_EACH_CONTAINER(&_soil_probe_list, sp_peek, node)
+  {
+    if (sp_peek->id == id)
+    {
+      return sp_peek;
+    }
+  }
+
+  return NULL;
+}
 
 error_t soil_probe_discover()
 {
@@ -20,28 +35,35 @@ error_t soil_probe_discover()
 
   for (int node = ADDRESS_RANGE_MIN; node <= ADDRESS_RANGE_MAX; node++)
   {
-    int  idx = node - ADDRESS_RANGE_MIN;
     err = modbus_read_holding_regs(iface, node, INFO_REGISTER, &holding_reg, 1);
+    struct soil_probe_t *soil_probe = soil_probe_get_by_id(node);
     if (!err)
     {
       uint16_t type = (holding_reg & 0xff00) >> 8;
-      if (type == SOIL_PROBE_DEVICE_ID && list[node - ADDRESS_RANGE_MIN].id == 0)
+      if (type == SOIL_PROBE_DEVICE_ID && soil_probe == NULL)
       {
         LOG_DBG("Found soil_probe %d", node);
-        list[idx].id = node;
-        list[idx].available = true;
+        soil_probe = k_heap_alloc(&igc_heap, sizeof(struct soil_probe_t), K_NO_WAIT);
+        if (!soil_probe)
+        {
+          LOG_ERR("Failed to allocate memory for new soil probe %d", node);
+          continue;
+        }
+        soil_probe->id = node;
+        soil_probe->available = true;
+        sys_dlist_append(&_soil_probe_list, &soil_probe->node);
       }
-      else if (type == 2)
+      else if (type == SOIL_PROBE_DEVICE_ID)
       {
-        list[idx].available = true;
+        soil_probe->available = true;
       }
     }
     else
     {
-      if (list[idx].id != 0)
+      if (soil_probe != NULL)
       {
         LOG_ERR("Soil probe %d was no longer found", node);
-        list[idx].available = false;
+        soil_probe->available = false;
       }
     }
   }
@@ -50,26 +72,19 @@ error_t soil_probe_discover()
 
 error_t soil_probe_list(struct soil_probe_t **soil_probes, size_t *len, size_t offset)
 {
-  int idx = 0;
-  while (offset && idx < ADDRESS_RANGE)
+  sys_dnode_t *first = sys_dlist_get(&_soil_probe_list);
+  while (offset && first != NULL)
   {
-    if (list[idx].id != 0)
-    {
-      --offset;
-    }
-    ++idx;
+    first = sys_dlist_peek_next(&_soil_probe_list, first);
+    --offset;
   }
 
-  int idx_t = 0;
   int cnt = *len;
-  while (cnt && idx < ADDRESS_RANGE)
+  while (cnt && first != NULL)
   {
-    if (list[idx].id != 0)
-    {
-      soil_probes[idx_t++] = &list[idx];
-      --cnt;
-    }
-    ++idx;
+    soil_probes[*len - cnt] = CONTAINER_OF(first, struct soil_probe_t, node);
+    first = sys_dlist_peek_next(&_soil_probe_list, first);
+    --cnt;
   }
 
   *len = *len - cnt;
@@ -78,51 +93,14 @@ error_t soil_probe_list(struct soil_probe_t **soil_probes, size_t *len, size_t o
 
 error_t soil_probe_count(size_t *len)
 {
-  int count = 0;
-  for (int i = 0; i < sizeof(list) / sizeof(struct soil_probe_t); i++)
-  {
-    if (list[i].id != 0)
-    {
-      ++count;
-    }
-  }
-  return 0;
-}
-
-error_t soil_probe_get_by_id(uint16_t id, struct soil_probe_t **soil_probe)
-{
-  if (id < ADDRESS_RANGE_MIN || id > ADDRESS_RANGE_MAX)
-  {
-    return -2;
-  }
-  struct soil_probe_t *_soil_probe = &list[id-ADDRESS_RANGE_MIN];
-  if (_soil_probe->id == 0)
-  {
-    _soil_probe = NULL;
-  }
-
-  if (!_soil_probe)
-  {
-    LOG_ERR("No soil probe with id: %d found", id);
-    return -1;
-  }
-
-  *soil_probe = _soil_probe;
+  *len = sys_dlist_len(&_soil_probe_list);
 
   return 0;
 }
 
 error_t soil_probe_read_by_id(uint16_t id, uint16_t *measurement)
 {
-  if (id < ADDRESS_RANGE_MIN || id > ADDRESS_RANGE_MAX)
-  {
-    return -2;
-  }
-  struct soil_probe_t *soil_probe = &list[id-ADDRESS_RANGE_MIN];
-  if (soil_probe->id == 0)
-  {
-    soil_probe = NULL;
-  }
+  struct soil_probe_t *soil_probe = soil_probe_get_by_id(id);
 
   if (!soil_probe)
   {
@@ -139,7 +117,10 @@ error_t soil_probe_read(struct soil_probe_t *soil_probe, uint16_t *measurement)
   int iface;
   int err;
 
-  // Valiadte id?
+  if (soil_probe == NULL)
+  {
+    return 1;
+  }
 
   modbus_get_client(&iface);
 
@@ -162,12 +143,14 @@ error_t soil_probe_start_measurement(struct soil_probe_t * soil_probe)
 
 error_t soil_probe_remove(struct soil_probe_t *soil_probe)
 {
-  if (soil_probe->id < ADDRESS_RANGE_MIN || soil_probe->id > ADDRESS_RANGE_MAX)
+  if (soil_probe == NULL)
   {
-    return -2;
+    return 0;
   }
 
-  memset(&list[soil_probe->id-ADDRESS_RANGE_MIN], 0, sizeof(struct soil_probe_t));
+  sys_dlist_remove(&soil_probe->node);
+
+  k_heap_free(&igc_heap, soil_probe);
 
   return 0;
 }
@@ -180,6 +163,5 @@ error_t soil_probe_normalize_measurement(struct soil_probe_t *soil_probe, uint16
 
 error_t soil_probe_init(void)
 {
-  memset(list, 0, sizeof(list));
   return 0;
 }

@@ -4,6 +4,8 @@
 #include "flowerbed.h"
 #include "igc_shell_common.h"
 
+struct flowerbed_t *flowerbeds[4];
+
 int cmd_flowerbed_list(const struct shell *sh, size_t argc, char **argv)
 {
     shell_print(sh, "List of flowerbeds");
@@ -18,14 +20,71 @@ int cmd_flowerbed_show(const struct shell *sh, size_t argc, char **argv)
 
 int cmd_flowerbed_create(const struct shell *sh, size_t argc, char **argv)
 {
-    shell_print(sh, "Create flowerbed");
+  shell_print(sh, "Create flowerbed");
+  uint8_t id;
+  int err = parseInt(argv[1], &id);
+  if (err)
+  {
+    shell_error(sh, "Could not read id: %s", argv[1]);
     return 0;
+  }
+  
+  if (id >= 4)
+  {
+    shell_error(sh, "ID has to be between 0 and 3, provided: %s", argv[1]);
+    return 0;
+  }
+
+  if (flowerbeds[id] != NULL)
+  {
+    shell_error(sh, "Flowerbed already created, provided: %s", argv[1]);
+    return 0;
+  }
+
+  err = flowerbed_create(&flowerbeds[id]);
+
+  if (err)
+  {
+    shell_error(sh, "Could not create flowerbed, err: %d", err);
+    return 0;
+  }
+  
+  return 0;
 }
 
 int cmd_flowerbed_remove(const struct shell *sh, size_t argc, char **argv)
 {
-    shell_print(sh, "Remove flowerbed");
+  shell_print(sh, "Remove flowerbed");
+  uint8_t id;
+  int err = parseInt(argv[1], &id);
+  if (err)
+  {
+    shell_error(sh, "Could not read id: %s", argv[1]);
     return 0;
+  }
+
+  if (id >= 4)
+  {
+    shell_error(sh, "ID has to be between 0 and 3, provided: %s", argv[1]);
+    return 0;
+  }
+
+  if (flowerbeds[id] == NULL)
+  {
+    shell_error(sh, "Flowerbed not created");
+    return 0;
+  }
+  
+  err = flowerbed_remove(flowerbeds[id]);
+  if (err)
+  {
+    shell_error(sh, "Could not remove flowerbed");
+    return 0;
+  }
+
+  flowerbeds[id] = NULL;
+
+  return 0;
 }
 
 int cmd_flowerbed_add_valve(const struct shell *sh, size_t argc, char **argv)

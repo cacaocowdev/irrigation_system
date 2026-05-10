@@ -31,4 +31,4 @@ error_t modbus_get_client(int *iface)
   return 0;
 }
 
-SYS_INIT(init_modbus_client, APPLICATION, 32);
+//SYS_INIT(init_modbus_client, APPLICATION, 32);

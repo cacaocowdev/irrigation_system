@@ -1,6 +1,6 @@
 board:
   name: igc
-  full_name: Irigation Controller Board
+  full_name: Irrigation Controller Board
   vendor: st
   socs:
     - name: stm32u083xx

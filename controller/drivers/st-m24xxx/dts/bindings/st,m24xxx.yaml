@@ -1,0 +1,13 @@
+# Copyright (c) 2023 Antmicro <www.antmicro.com>
+# SPDX-License-Identifier: Apache-2.0
+
+description: STM32 M24xxx series I2C EEPROM
+
+compatible: "st,m24xxx"
+
+include: ["eeprom-base.yaml", i2c-device.yaml]
+
+properties:
+  wp-gpios:
+    type: phandle-array
+    description: GPIO to which the write-protect pin of the chip is connected.

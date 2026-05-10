@@ -26,6 +26,35 @@
       gpios = <&gpioa 9 GPIO_ACTIVE_LOW>;
     };
   };
+
+  power_output1 {
+    compatible = "power-output";
+    status = "okay";
+    toggle-gpios = <&gpioc 13 GPIO_ACTIVE_HIGH>;
+  };
+
+
+  power_output2 {
+    compatible = "power-output";
+    status = "okay";
+    toggle-gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
+    is-sensing;
+    resistance = <500>;
+
+  };
+
+  power_output3 {
+    compatible = "power-output";
+    status = "okay";
+    toggle-gpios = <&gpioc 2 GPIO_ACTIVE_HIGH>;
+  };
+
+  power_output4 {
+    compatible = "power-output";
+    status = "okay";
+    toggle-gpios = <&gpioc 3 GPIO_ACTIVE_HIGH>;
+  };
+  
 };
 
 &usart2 { // TX: PA2, RX: PA3
@@ -46,12 +75,29 @@
 	};
 };
 
+&i2c1 {
+  status = "disabled";
+};
+
 &i2c3 { //SDA: PC1, SCL: PC0
   status = "okay";
   pinctrl-0 = <&i2c3_scl_pc0 &i2c3_sda_pc1>;
   pinctrl-names = "default";
   // adc
-  // memory
+  
+  eeprom: m24m01ef@50 {
+    status = "okay";
+    compatible = "st,m24xxx";
+    reg = <0x50>;
+    size = <0x40000>;
+    disk {
+      status = "okay";
+      compatible = "zephyr,eeprom-disk";
+      disk-name = "EEPROM";
+      sector-size = <512>;
+      sector-count = <512>;
+    };
+  };
 };
 
 &spi1 {
@@ -72,12 +118,13 @@
 };
    
 &usart3 {
-  pinctrl-0 = <&usart3_tx_pb8 &usart3_rx_pb9 &usart3_cts_pb13 &usart3_rts_pb14>;
+  pinctrl-0 = <&usart3_tx_pb8 &usart3_rx_pb9 &usart3_rts_pb14 &usart3_cts_pb13>;
   status = "okay";
   pinctrl-names = "default";
 	current-speed = <115200>;
   // int out pc5
   // int in pc6
+  hw-flow-control;
 };
 
 /* misc

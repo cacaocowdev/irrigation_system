@@ -26,7 +26,7 @@ int cmd_valve_discover(const struct shell *sh, size_t argc, char **argv)
   shell_print(sh, "Valves:");
   do {
     len = 5;
-    err = valve_list(&valves, &len, offset);
+    err = valve_list(&valves[0], &len, offset);
     if (err)
     {
       shell_error(sh, "Failed to iterate over valves: %d", err);
@@ -55,9 +55,8 @@ int cmd_valve_calibrate(const struct shell *sh, size_t argc, char **argv)
     return 0;
   }
 
-  struct valve_t *valve;
-  err = valve_get_by_id(addr, &valve);
-  if (err)
+  struct valve_t *valve = valve_get_by_id(addr);
+  if (!valve)
   {
     shell_error(sh, "Could not find valve with address: 0x%2x", addr);
     return 0;
@@ -85,9 +84,8 @@ int cmd_valve_status(const struct shell *sh, size_t argc, char **argv)
     return 0;
   }
 
-  struct valve_t *valve;
-  err = valve_get_by_id(addr, &valve);
-  if (err)
+  struct valve_t *valve = valve_get_by_id(addr);
+  if (!valve)
   {
     shell_error(sh, "Could not find valve with address: 0x%2x", addr);
     return 0;
@@ -133,9 +131,8 @@ int cmd_valve_clear_error(const struct shell *sh, size_t argc, char **argv)
     return 0;
   }
 
-  struct valve_t *valve;
-  err = valve_get_by_id(addr, &valve);
-  if (err)
+  struct valve_t *valve = valve_get_by_id(addr);
+  if (!valve)
   {
     shell_error(sh, "Could not find valve with address: 0x%2x", addr);
     return 0;
@@ -214,15 +211,15 @@ int cmd_valve_parse(const struct shell *sh, char *argv, struct valve_t **valve)
     return -1;
   }
 
-  struct valve_t *_valve;
-  err = valve_get_by_id(addr, &_valve);
-  if (err)
+  struct valve_t *_valve = valve_get_by_id(addr);
+  if (!_valve)
   {
     shell_error(sh, "Could not find valve with address: 0x%2x", addr);
     return -1;
   }
 
   *valve = _valve;
+  return 0;
 }
 
 int cmd_valve_read_register(const struct shell *sh, size_t argc, char **argv)
@@ -310,7 +307,7 @@ int cmd_valve_write_coil(const struct shell *sh, size_t argc, char **argv)
     return 0;
   }
 
-  bool data;
+  uint8_t data;
   err = parseInt(argv[3], &data);
   if (err)
   {

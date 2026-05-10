@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Irrigation controller, togglable power output
+
+compatible: "power-output"
+
+include: base.yaml
+
+properties:
+  toggle-gpios:
+    type: phandle-array
+    required: true
+    description: |
+      Pin on which power mosfet is located
+  is-sensing:
+    type: boolean
+    description: wether it is equiped with a resistor for voltage measurement
+  resistance:
+    type: int
+    default: 0
+    description: sense resistor value

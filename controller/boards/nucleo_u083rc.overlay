@@ -21,6 +21,22 @@
       gpios = <&gpioa 9 GPIO_ACTIVE_LOW>;
     };
   };
+
+  power_output1 {
+    compatible = "power-output";
+    status = "okay";
+    toggle-gpios = <&gpioc 13 GPIO_ACTIVE_HIGH>;
+  };
+
+
+  power_output2 {
+    compatible = "power-output";
+    status = "okay";
+    toggle-gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
+    is-sensing;
+    resistance = <500>;
+
+  };
 };
 
 //&usart2 { // TX: PA2, RX: PA3
