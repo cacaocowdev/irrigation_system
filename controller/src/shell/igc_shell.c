@@ -168,30 +168,7 @@ int cmd_rtc_schedule_at(const struct shell *sh, size_t argc, char **argv)
     return 0;
   }
 
-  if (time.tm_mday != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_MONTHDAY;
-  }
-
-  if (time.tm_wday != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_WEEKDAY;
-  }
-
-  if (time.tm_hour != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_HOUR;
-  }
-
-  if (time.tm_min != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_MINUTE;
-  }
-
-  if (time.tm_sec != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_SECOND;
-  }
+  mask = getRtcTimeMask(&time);
 
   time.tm_year = 0;
   time.tm_mon = 0;
@@ -261,30 +238,7 @@ int cmd_rtc_schedule_periodic(const struct shell *sh, size_t argc, char **argv)
     return 0;
   }
 
-  if (time.tm_mday != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_MONTHDAY;
-  }
-
-  if (time.tm_wday != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_WEEKDAY;
-  }
-
-  if (time.tm_hour != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_HOUR;
-  }
-
-  if (time.tm_min != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_MINUTE;
-  }
-
-  if (time.tm_sec != 99)
-  {
-    mask |= RTC_ALARM_TIME_MASK_SECOND;
-  }
+  mask = getRtcTimeMask(&time);
 
   time.tm_year -= 1900;
   time.tm_mon -= 1;

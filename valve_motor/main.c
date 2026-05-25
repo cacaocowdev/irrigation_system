@@ -8,12 +8,12 @@
 #include "pin_definitions.h"
 #include "modbus_interface_definition.h"
 
-#define DEVICE_ID 1
+#define DEVICE_ID 0x1
 #define FW_VERSION 1
 
 //CONFIG1
 #pragma config FEXTOSC = OFF    // External Oscillator Selection bits->Oscillator not enabled
-#pragma config RSTOSC = HFINT32    // Reset Oscillator Selection bits->HFINTOSC with OSCFRQ= 32 MHz and CDIV = 1:1
+#pragma config RSTOSC = HFINTPLL    // Reset Oscillator Selection bits->HFINTOSC with OSCFRQ= 32 MHz and CDIV = 1:1
 #pragma config CLKOUTEN = OFF    // Clock Out Enable bit->CLKOUT function is disabled; i/o or oscillator function on OSC2
 #pragma config CSWEN = ON    // Clock Switch Enable bit->Writing to NOSC and NDIV is allowed
 #pragma config FCMEN = ON    // Fail-Safe Clock Monitor Enable bit->FSCM timer enabled
@@ -21,7 +21,7 @@
 //CONFIG2
 #pragma config MCLRE = ON    // Master Clear Enable bit->MCLR pin is Master Clear function
 #pragma config LPBOREN = OFF    // Low-Power BOR Enable bit->ULPBOR disabled
-#pragma config BOREN = ON    // Brown-out Reset Enable bits->Brown-out Reset Enabled, SBOREN bit is ignored
+#pragma config BOREN = OFF    // Brown-out Reset Enable bits->Brown-out Reset Enabled, SBOREN bit is ignored
 #pragma config BORV = LO    // Brown-out Reset Voltage Selection bit->Brown-out Reset Voltage (VBOR) set to 1.9V on LF, and 2.45V on F Devices
 #pragma config ZCD = OFF    // ZCD Disable bit->Zero-cross detect circuit is disabled at POR.
 #pragma config PPS1WAY = ON    // PPSLOCKED One-Way Set Enable bit->The PPSLOCK bit can be cleared and set only once in software
@@ -59,13 +59,36 @@ struct status_t {
             unsigned tx_err :1;
             unsigned running :1;
             unsigned motor_calibrating :1;
+            unsigned adc_rdy :1;
             unsigned motor_err :1;
+            unsigned motor_calibrated :1;
         };
         uint16_t fields;
     };
 };
 
 struct status_t status;
+
+#define ADDR_BASE 0xf
+#define ADDR_NUM 16
+int16_t addr_lut[ADDR_NUM][2] = {
+    { 0x40, 15 }, //0x40   1111
+    { 0x80, 14 }, //0x80   1110
+    { 0x66, 13 }, //0x66   1101
+    { 0x101,12 },//0x101  1100
+    { 0x61,  7 },//0x61    1011
+    { 0xCD, 10 },//0xCD    1010
+    { 0xAB,  9 },//0xAB    1001
+    { 0x201, 8 },//0x201  1000
+    { 0x60,  7 },//0x60    0111
+    { 0xC3,  6 },//0xC3     0110
+    { 0x9D,  3 },//0x9D     0101
+    { 0x19A, 4 },//0x19A    0100
+    { 0x9D,  3 },//0x9D     0011
+    { 0x155, 2 },//0x155    0010
+    { 0x124, 1 },//0x124    0001
+    { 0x3FF, 0 },//0x3FF    0000
+};
 
 int8_t current_position;
 int8_t target_position;
@@ -75,10 +98,10 @@ int16_t quarter_turn_time;
 #define STAT_MB_TX 2
 #define STAT_MB_TX_ERR 4
 #define STAT_MOTOR 8
-#define STAT_5  16
-#define STAT_6  32
-#define STAT_7  64
-#define STAT_8 128
+#define STAT_MOTOR_CALIBRATING  16
+#define STAT_ADDR_RDY  32
+#define STAT_MOTOR_ERR  64
+#define STAT_CALIBRATED 128
 
 #define MODBUS_TIMEOUT 100
 
@@ -90,8 +113,7 @@ err_t read_value(enum mb_register_type_t type, uint16_t reg, uint16_t *data);
 err_t write_value(enum mb_register_type_t type, uint16_t reg, uint16_t data);
 
 struct mb_conf_t mbconf = { 0xF, read_value, write_value };
-
-
+int16_t adc_buffer;
 
 /*
  * Pins:
@@ -121,22 +143,21 @@ void __interrupt() interrupt_handler(void)
         }
 
         // Clear interrupt
-        IOCAF = 0;
-        IOCCF = 0;
+        MB_IOC.LT = 0;
     }
 
     if (PIR3bits.RC1IF && PIE3bits.RC1IE)
     {
-        if (mbbuffer.pos == 0)
+        // Handle uart rx
+        uint8_t rx = RC1REG;
+        if (!status.tx && mbbuffer.pos == 0)
         {
             // Start timer2
             T2TMR = 0;
             T2CONbits.ON = 1;
         } 
-        // Handle uart rx
-        uint8_t rx = RC1REG;
         // Reset modbus timeout
-        if (!(status.tx))
+        if (!status.tx)
         {
             T2TMR = 0;
         }
@@ -146,7 +167,7 @@ void __interrupt() interrupt_handler(void)
         {
             mbbuffer.overflow = 1;
         }
-        else if (status.tx_err)
+        else if (status.tx)
         {
             if (rx != mbbuffer.buffer[mbbuffer.pos-1])
             {
@@ -163,7 +184,7 @@ void __interrupt() interrupt_handler(void)
     if (PIR4bits.TMR2IF && PIE4bits.TMR2IE)
     {
         status.rx = 1;
-        PIE3bits.RC1IE = 0; // Turn off UART RX, this packet has to be handled before the next one can be handled
+        //PIE3bits.RC1IE = 0; // Turn off UART RX, this packet has to be handled before the next one can be handled
         PIR4bits.TMR2IF = 0;
     }
 
@@ -180,8 +201,8 @@ void __interrupt() interrupt_handler(void)
     
     if (PIR1bits.ADIF && PIE1bits.ADIE)
     {
-        uint16_t addr_raw = ADRESH << 8 & ADRESL;
-        // TODO: Calculate and set address
+        adc_buffer = (int16_t) ADRES;
+        status.adc_rdy = 1;
         PIR1bits.ADIF = 0;
     }
 
@@ -192,20 +213,22 @@ void __interrupt() interrupt_handler(void)
         if (mbbuffer.pos >= mbbuffer.len)
         {
             PIE3bits.TX1IE = 0;
-            mbbuffer.pos = 0;
-            MB_LATA.TE = 0;
         }
     }
 
 }
 
+uint16_t motor_runtime = 0;
 void motor_stop()
 {
     PIE0bits.TMR0IE = 0;
+    PIR0bits.TMR0IF = 0;
     MB_LATC.ME = 0;
     MB_LATC.RC1 = 0;
     T0CON0bits.T0EN = 0;
     status.running = 0;
+    motor_runtime = TMR0L;
+    TMR0L = 0;
     if (!status.motor_calibrating) {
         ++current_position;
         current_position %= 4;
@@ -234,9 +257,15 @@ void motor_start()
     MB_LATC.RC1 = 1;
 }
 
+int run = -1;
+void motor_start_calibration()
+{
+    run = -1;
+    status.motor_calibrating = 1;
+}
+
 void motor_calibrate()
 {
-    static int run = -1;
     
     if (!status.motor_calibrating) {
         return;
@@ -254,7 +283,7 @@ void motor_calibrate()
     static uint16_t timed[4];
     
     if (run >= 1) {
-        timed[run-1] = TMR0L;
+        timed[run-1] = motor_runtime;
     }
     
     bool calibrated = 0;
@@ -279,18 +308,23 @@ void motor_calibrate()
         target_position = current_position; // 
         quarter_turn_time = timed[min];
         status.motor_calibrating = 0;
-    } if (run < 4) {
+        status.motor_calibrated = 1;
+    } else if (run < 4) {
         ++run;
         motor_start();
     } else {
         status.motor_err = 1;
         status.motor_calibrating = 0;
+        status.motor_calibrated = 0;
     }
 }
 
 int modbus_start_transfer()
 {
+    status.tx = 1;
+    TX1STAbits.TXEN = 1;
     MB_LATA.TE = 1;
+    mbbuffer.pos = 0;
     PIE3bits.TX1IE = 1;
     return 0;
 }
@@ -303,13 +337,20 @@ void nop()
 int main(void)
 {
 
-    // Set system clock to 32 MHz
-    OSCEN = (0 << _OSCEN_HFOEN_POSN)   // HFOEN disabled
+    // Set system clock to 16 MHz
+    // Set the CLOCK CONTROL module to the options selected in the user interface.
+    OSCCON1 = (0 << _OSCCON1_NDIV_POSN)   // NDIV 1
+        | (6 << _OSCCON1_NOSC_POSN);  // NOSC HFINTOSC
+    OSCCON3 = (0 << _OSCCON3_SOSCPWR_POSN)   // SOSCPWR Low power
+        | (0 << _OSCCON3_CSWHOLD_POSN);  // CSWHOLD may proceed
+    OSCEN = (0 << _OSCEN_EXTOEN_POSN)   // EXTOEN disabled
+        | (0 << _OSCEN_HFOEN_POSN)   // HFOEN disabled
         | (0 << _OSCEN_MFOEN_POSN)   // MFOEN disabled
         | (0 << _OSCEN_LFOEN_POSN)   // LFOEN disabled
+        | (0 << _OSCEN_SOSCEN_POSN)   // SOSCEN disabled
         | (0 << _OSCEN_ADOEN_POSN);  // ADOEN disabled
-    OSCFRQ = (5 << _OSCFRQ_HFFRQ_POSN);  // FRQ 16_MHz
-    OSCTUNE = (0 << _OSCTUNE_HFTUN_POSN);  // TUN 0x0
+    OSCFRQ = (5 << _OSCFRQ_HFFRQ_POSN);  // HFFRQ 16_MHz
+    OSCTUNE = (32 << _OSCTUNE_HFTUN_POSN);  // HFTUN 0x20
 
     // Set pins as output
     MB_TRISA.TE = 0;
@@ -337,9 +378,6 @@ int main(void)
     // Configure IOC for limit switch
     MB_IOCAP.LT = 1;
 
-    // Set Modbus /RE (RC1), everything else low
-    LATC = 0 << 1;
-
     // Configure Timer0 for maximum drive time of motor
     T0CON0bits.T016BIT = 0;
     T0CON0bits.T0OUTPS = 0;
@@ -351,12 +389,12 @@ int main(void)
 
     // Configure Timer2 for modbus timeout (~1.2ms)
     T2CLKCON = 4; // LFINTOSC
-    T2CON = 4 << 4; // 1:16 Prescaler
+    T2CON = 4 << _T2CON_CKPS_POSN; // 1:16 Prescaler
     T2PR = 3;
     T2HLT = 8; // Oneshot software triggered
 
     // Configure UART 19.6kHz
-    SP1BRGL = 25;
+    SP1BRGL = 12;
 
     INTPPS = 0;
     T0CKIPPS = 0;
@@ -366,10 +404,9 @@ int main(void)
     RX1DTPPS = MB_RX1DTPPS;
     TXPPS = TX1_CK1;
 
-    TX1STAbits.TXEN = 1;
+    TX1STAbits.TXEN = 0;
     
-    RC1STA = (1 << _RC1STA_SPEN_POSN)
-                        | 1 << _RC1STA_CREN_POSN;
+    RC1STAbits.CREN = 1;
 
     // Configure ADC to read address (RA0)
     ADCON1bits.ADFM = 1;
@@ -384,6 +421,7 @@ int main(void)
     PIE1bits.ADIE = 1;
     PIE3bits.RC1IE = 1;
 
+    PIE4bits.TMR2IE = 1;
     
     //  Enable interrupts
     INTCONbits.PEIE = 1;
@@ -410,19 +448,52 @@ int main(void)
             {
                 modbus_start_transfer();
             }
-            status.tx = 1;
+            else 
+            {
+                mbbuffer.len = 0;
+                mbbuffer.pos = 0;
+                mbbuffer.overflow = 0;
+            }
+            status.rx = 0;
         }
-        if ((status.tx) && PIE3bits.TX1IE == 0)
+        if (RC1STAbits.OERR)
+        {
+            RC1STAbits.CREN = 0;
+            RC1STAbits.CREN = 1;
+        }
+        if (status.tx &&  TX1STAbits.TRMT == 1 && PIE3bits.TX1IE == 0)
         {
             status.tx = 0;
+            MB_LATA.TE = 0;
+            TX1STAbits.TXEN = 0;
             mbbuffer.len = 0;
             mbbuffer.pos = 0;
-            PIE3bits.RC1IE = 1;
+            mbbuffer.overflow = 0;
         }
         if (status.tx_err)
         {
             // Handle transmit error
             nop();
+        }
+        if (status.adc_rdy)
+        {
+            uint8_t idx = 0;
+            int16_t diff = 0x7FFF;
+            for (uint8_t i = 0; i < ADDR_NUM; i++)
+            {
+                int16_t new_diff = addr_lut[i][0] - adc_buffer;
+                // Calc the absolute
+                new_diff = ((new_diff >> 15)+new_diff) ^ (new_diff >> 15); 
+                if (new_diff < diff)
+                {
+                    diff = new_diff;
+                    idx = i;
+                }
+            }
+            mbconf.addr = addr_lut[idx][1] + ADDR_BASE;
+            status.adc_rdy = 0;
+            RC1STAbits.SPEN = 1;
+            ADCON0bits.ADON = 0;
         }
         if (!status.running && target_position != current_position) {
             motor_start();
@@ -430,7 +501,6 @@ int main(void)
         if ((status.fields ^ STAT_MOTOR) == 0)
         {
             // Goto sleep
-            //SLEEP();
             nop();
         }
     }
@@ -499,7 +569,7 @@ err_t write_value(enum mb_register_type_t type, uint16_t reg, uint16_t data)
             target_position = data & 0xf;
             break;
         case CMD_CALIBRATE:
-            status.motor_calibrating = 1;
+            motor_start_calibration();
             break;
         case CMD_QUARTER_TURN_TIME:
             *((uint16_t *) &quarter_turn_time) = data;

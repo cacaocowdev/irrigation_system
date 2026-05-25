@@ -16,15 +16,17 @@ target_sources(app PRIVATE
   src/shell/igc_shell_common.c
   src/shell/igc_shell_flowerbed.c
   src/shell/igc_shell_pump.c
+  src/shell/igc_shell_soil_probe.c
   src/shell/igc_shell_valve.c
   src/shell/igc_shell.c
+  src/common.c
+  src/flowerbed.c
   src/igc_modbus.c
   src/igc_rtc.c
   src/main.c
   src/pump.c
   src/rtc_timer.c
   src/soil_probe.c
-  src/flowerbed.c
   src/valve.c
   src/watering_manager.c
 )

@@ -8,7 +8,7 @@
 LOG_MODULE_REGISTER(igc_soil_probe, CONFIG_IGC_SOIL_PROBE_LOG_LEVEL);
 
 extern struct k_heap igc_heap;
-static sys_dlist_t _soil_probe_list = SYS_DLIST_STATIC_INIT(&_soil_probe_list);
+sys_dlist_t _soil_probe_list = SYS_DLIST_STATIC_INIT(&_soil_probe_list);
 
 struct soil_probe_t *soil_probe_get_by_id(uint16_t id)
 {
@@ -33,16 +33,16 @@ error_t soil_probe_discover()
 
   modbus_get_client(&iface);
 
-  for (int node = ADDRESS_RANGE_MIN; node <= ADDRESS_RANGE_MAX; node++)
+  for (uint16_t node = SOIL_PROBE_ADDRESS_RANGE_MIN; node <= SOIL_PROBE_ADDRESS_RANGE_MAX; node++)
   {
-    err = modbus_read_holding_regs(iface, node, INFO_REGISTER, &holding_reg, 1);
+    err = modbus_read_holding_regs(iface, node, SOIL_PROBE_REGISTER_VERSION, &holding_reg, 1);
     struct soil_probe_t *soil_probe = soil_probe_get_by_id(node);
     if (!err)
     {
       uint16_t type = (holding_reg & 0xff00) >> 8;
       if (type == SOIL_PROBE_DEVICE_ID && soil_probe == NULL)
       {
-        LOG_DBG("Found soil_probe %d", node);
+        LOG_INF("Found soil_probe %d", node);
         soil_probe = k_heap_alloc(&igc_heap, sizeof(struct soil_probe_t), K_NO_WAIT);
         if (!soil_probe)
         {
@@ -55,6 +55,7 @@ error_t soil_probe_discover()
       }
       else if (type == SOIL_PROBE_DEVICE_ID)
       {
+        LOG_INF("Updating soil_probe %d", node);
         soil_probe->available = true;
       }
     }
@@ -72,10 +73,10 @@ error_t soil_probe_discover()
 
 error_t soil_probe_list(struct soil_probe_t **soil_probes, size_t *len, size_t offset)
 {
-  sys_dnode_t *first = sys_dlist_get(&_soil_probe_list);
+  sys_dnode_t *first = sys_dlist_peek_head(&_soil_probe_list);
   while (offset && first != NULL)
   {
-    first = sys_dlist_peek_next(&_soil_probe_list, first);
+    first = sys_dlist_peek_next_no_check(&_soil_probe_list, first);
     --offset;
   }
 
@@ -83,7 +84,7 @@ error_t soil_probe_list(struct soil_probe_t **soil_probes, size_t *len, size_t o
   while (cnt && first != NULL)
   {
     soil_probes[*len - cnt] = CONTAINER_OF(first, struct soil_probe_t, node);
-    first = sys_dlist_peek_next(&_soil_probe_list, first);
+    first = sys_dlist_peek_next_no_check(&_soil_probe_list, first);
     --cnt;
   }
 
@@ -124,7 +125,7 @@ error_t soil_probe_read(struct soil_probe_t *soil_probe, uint16_t *measurement)
 
   modbus_get_client(&iface);
 
-  err = modbus_read_holding_regs(iface, soil_probe->id, MEASUREMENT_REGISTER,&holding_reg, 1);
+  err = modbus_read_holding_regs(iface, soil_probe->id, SOIL_PROBE_REGISTER_MEASUREMENT,&holding_reg, 1);
 
   if (err)
   {
@@ -138,7 +139,7 @@ error_t soil_probe_start_measurement(struct soil_probe_t * soil_probe)
 {
   int iface;
   modbus_get_client(&iface);
-  return modbus_write_coil(iface, soil_probe->id, MEASURE_COIL, true);
+  return modbus_write_coil(iface, soil_probe->id, SOIL_PROBE_COIL_MEASUREMENT, true);
 }
 
 error_t soil_probe_remove(struct soil_probe_t *soil_probe)

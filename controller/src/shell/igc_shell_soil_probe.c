@@ -7,26 +7,13 @@
 int cmd_soil_probe_list(const struct shell *sh, size_t argc, char **argv)
 {
   shell_print(sh, "List of soil probes");
-  return 0;
-}
-
-int cmd_soil_probe_discover(const struct shell *sh, size_t argc, char **argv)
-{
-  shell_print(sh, "Discover soil probes...");
-  int err = soil_probe_discover();
-  if (err)
-  {
-    shell_error(sh, "Failed to discover soil probes: %d", err);
-    return 0;
-  }
-
+  int err;
   struct soil_probe_t *soil_probes[5];
   size_t len;
   size_t offset = 0;
-  shell_print(sh, "Soil probes:");
   do {
     len = 5;
-    err = soil_probe_list(&soil_probes, &len, offset);
+    err = soil_probe_list(soil_probes, &len, offset);
     if (err)
     {
       shell_error(sh, "Failed to iterate over soil probes: %d", err);
@@ -40,6 +27,20 @@ int cmd_soil_probe_discover(const struct shell *sh, size_t argc, char **argv)
 
     }
   } while (len);
+  return 0;
+}
+
+int cmd_soil_probe_discover(const struct shell *sh, size_t argc, char **argv)
+{
+  shell_print(sh, "Discover soil probes...");
+  int err = soil_probe_discover();
+  if (err)
+  {
+    shell_error(sh, "Failed to discover soil probes: %d", err);
+    return 0;
+  }
+
+  cmd_soil_probe_list(sh, argc, argv);
   return 0;
 }
 
@@ -74,15 +75,10 @@ int cmd_soil_probe_start(const struct shell *sh, size_t argc, char **argv)
 
   uint8_t addr;
   int err = parseInt(argv[1], &addr);
-
-  if (err)
-  {
-    shell_error(sh, "Could not read address: %s", argv[1]);
-    return 0;
-  }
+  ASSERT_SHELL_ERROR("Could not read address: %s", argv[1]);
 
   struct soil_probe_t *soil_probe = soil_probe_get_by_id(addr);
-  if (soil_probe)
+  if (!soil_probe)
   {
     shell_error(sh, "Could not find soil probe with address: 0x%2x", addr);
     return 0;

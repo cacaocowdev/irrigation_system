@@ -44,8 +44,14 @@
 //CONFIG5
 #pragma config CP = OFF    // Program Flash Memory Code Protection bit->UserNVM code protection disabled
 
-#define DEVICE_ID 0x01
+#define DEVICE_ID 0x02
 #define DEVICE_VERSION 0x01
+
+#define REGISTER_VERSION 0x01
+#define REGISTER_STATUS 0x02
+#define REGISTER_MEASUREMENT 0x03
+#define REGISTER_SLEEP 0x04
+#define COIL_MEASUREMENT 0x10
 
 /*
  * RA4: UART RX
@@ -60,24 +66,25 @@
 err_t read_value(enum mb_register_type_t type, uint16_t reg, uint16_t *data);
 err_t write_value(enum mb_register_type_t type, uint16_t reg, uint16_t data);
 
+#define ADDR_BASE 0x1f
 #define ADDR_NUM 16
 int16_t addr_lut[ADDR_NUM][2] = {
-    { 64, 15 },
-    { 95, 14 },
-    { 95, 13 },
-    { 101, 11 },
-    { 127,  7 },
-    { 156, 12 },
-    { 156, 10 },
-    { 169,  9 },
-    { 194,  6 },
-    { 204,  5 },
-    { 255,  3 },
-    { 291,  8 },
-    { 341,  4 },
-    { 408,  2 },
-    { 511,  1 },
-    { 1023, 0 },
+    { 0x40, 15 }, //0x40   1111
+    { 0x80, 14 }, //0x80   1110
+    { 0x66, 13 }, //0x66   1101
+    { 0x101,12 },//0x101  1100
+    { 0x61,  7 },//0x61    1011
+    { 0xCD, 10 },//0xCD    1010
+    { 0xAB,  9 },//0xAB    1001
+    { 0x201, 8 },//0x201  1000
+    { 0x60,  7 },//0x60    0111
+    { 0xC3,  6 },//0xC3     0110
+    { 0x9D,  3 },//0x9D     0101
+    { 0x19A, 4 },//0x19A    0100
+    { 0x9D,  3 },//0x9D     0011
+    { 0x155, 2 },//0x155    0010
+    { 0x124, 1 },//0x124    0001
+    { 0x3FF, 0 },//0x3FF    0000
 };
 struct mb_data_t mbbuffer;
 struct mb_conf_t mbconf = { 0x20, read_value, write_value };
@@ -294,9 +301,9 @@ void main(void) {
     // Enable interrupts for UART RX, TMR0, TMR1 & ADC
     PIE0bits.TMR0IE = 1;
     
-    PIE1 = _PIE1_ADIE_MASK; // ADC   
-    PIE3 = _PIE3_RC1IE_MASK; // UART RX
-    PIE4 = _PIE4_TMR1IE_MASK; // TMR1
+    PIE1bits.ADIE = 1; // ADC   
+    PIE3bits.RC1IE = 1; // UART RX
+    PIE4bits.TMR1IE = 1; // TMR1
     //  Enable interrupts
     INTCONbits.PEIE = 1;
     INTCONbits.GIE = 1;
@@ -311,8 +318,8 @@ void main(void) {
         {
             if (modbus_process_packet(&mbconf, &mbbuffer) >= 0)
             {
-                modbus_start_transfer();
                 status.modbus_tx = 1;
+                modbus_start_transfer();
             }
             else 
             {
@@ -339,7 +346,7 @@ void main(void) {
         if (status.adc_rdy && !status.measuring)
         {
             uint8_t idx = 0;
-            int16_t diff = 0x03FF;
+            int16_t diff = 0x7FFF;
             for (uint8_t i = 0; i < ADDR_NUM; i++)
             {
                 int16_t new_diff = addr_lut[i][0] - adc_buffer;
@@ -351,7 +358,7 @@ void main(void) {
                     idx = i;
                 }
             }
-            mbconf.addr = addr_lut[idx][1] + 0xf;
+            mbconf.addr = addr_lut[idx][1] + ADDR_BASE;
             status.adc_rdy = 0;
             RC1STAbits.SPEN = 1;
             ADCON0bits.ADON = 0;
@@ -370,10 +377,10 @@ void main(void) {
         if (!status.reg)
         {
             // Goto sleep
-            status.modbus_wue = 1;
-            BAUD1CONbits.WUE = 1;
-            SLEEP();
-            //__delay_us(1);
+            //status.modbus_wue = 1;
+            //BAUD1CONbits.WUE = 1;
+            //SLEEP();
+            __delay_us(1);
         }
     }
 
@@ -388,13 +395,13 @@ err_t read_value(enum mb_register_type_t type, uint16_t reg, uint16_t *data)
     }
     switch (reg)
     {
-        case 0x1:
+        case REGISTER_VERSION:
             *data = DEVICE_ID << 8 | DEVICE_VERSION;
             break;
-        case 0x2:
+        case REGISTER_STATUS:
             *data = status.reg;
             break;
-        case 0x3:
+        case REGISTER_MEASUREMENT:
             *data = sense_register;
             break;
         default:
@@ -411,13 +418,13 @@ err_t read_value(enum mb_register_type_t type, uint16_t reg, uint16_t *data)
 err_t write_value(enum mb_register_type_t type, uint16_t reg, uint16_t data)
 {
     err_t ret = MB_ILLEGAL_DATA_ADDR;
-    if (type == COIL && reg == 0x1 && data)
+    if (type == COIL && reg == COIL_MEASUREMENT && data)
     {
         start_measurment();
         status.measuring = 1;
         ret = MB_NO_ERR;
     }
-    if (type == HOLDING_REGISTER && reg == 0x2 && data)
+    if (type == HOLDING_REGISTER && reg == REGISTER_SLEEP && data)
     {
         status.sleep = 1;
         uint16_t timer_val = 0xffff - data;

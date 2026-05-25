@@ -2,12 +2,30 @@
 #include <zephyr/logging/log.h>
 #include "flowerbed.h"
 #include <zephyr/init.h>
+#include <zephyr/fs/fs.h>
+#include <string.h>
 
 extern struct k_heap igc_heap;
 
 LOG_MODULE_REGISTER(igc_flowerbed, CONFIG_IGC_FLOWERBED_LOG_LEVEL);
 
 uint8_t idcount = 0;
+
+static sys_dlist_t flowerbed_list = SYS_DLIST_STATIC_INIT(&flowerbed_list);
+
+struct flowerbed_t *flowerbed_get_by_id(uint8_t id)
+{
+  struct flowerbed_t * f_peek;
+  SYS_DLIST_FOR_EACH_CONTAINER(&flowerbed_list, f_peek, node)
+  {
+    if (f_peek->id == id)
+    {
+      return f_peek;
+    }
+  }
+
+  return NULL;
+}
 
 int flowerbed_create(struct flowerbed_t **fb)
 {
@@ -30,19 +48,40 @@ int flowerbed_create(struct flowerbed_t **fb)
   memset(flowerbed, 0, sizeof(struct flowerbed_t));
   flowerbed->id = idcount++;
 
+  sys_dlist_append(&flowerbed_list, &flowerbed->node);
+
+  for (int i = 0; i < FLOWERBED_VALVES_SIZE; i++)
+  {
+    flowerbed->valves[i].valve_id = 0xff;
+  }
+  for (int i = 0; i < FLOWERBED_PROBES_SIZE; i++)
+  {
+    flowerbed->soilprobes[i] = 0xff;
+  }
+
+  flowerbed->pump_id = 0xff;
+
   *fb = flowerbed;
   
   return 0;
 }
 
-int flowerbed_add_valve(struct flowerbed_t *fb, struct valve_t *valve, int8_t valve_pos)
+int flowerbed_add_valve(struct flowerbed_t *fb, uint8_t valve, int8_t valve_pos)
 {
-  int i = 0;
-  for ( ; i < FLOWERBED_VALVES_SIZE; i++)
+  
+  for (int i = 0; i < FLOWERBED_VALVES_SIZE; i++)
+  {
+    if (fb->valves[i].valve_id == valve)
+    {
+      fb->valves[i].position = valve_pos;
+      return 0;
+    }
+  }
+  for (int i = 0; i < FLOWERBED_VALVES_SIZE; i++)
   {
     if (fb->valves[i].valve_id == 0xff)
     {
-      fb->valves[i].valve_id = valve->id;
+      fb->valves[i].valve_id = valve;
       fb->valves[i].position = valve_pos;
       return 0;
     }
@@ -50,11 +89,11 @@ int flowerbed_add_valve(struct flowerbed_t *fb, struct valve_t *valve, int8_t va
   return -1;
 }
 
-int flowerbed_remove_valve(struct flowerbed_t *fb, struct valve_t *valve)
+int flowerbed_remove_valve(struct flowerbed_t *fb, uint8_t valve)
 {
   for (int i = 0; i < FLOWERBED_VALVES_SIZE; i++)
   {
-    if (fb->valves[i].valve_id == valve->id)
+    if (fb->valves[i].valve_id == valve)
     {
       fb->valves[i].valve_id = 0xff;
     }
@@ -62,13 +101,20 @@ int flowerbed_remove_valve(struct flowerbed_t *fb, struct valve_t *valve)
   return 0;
 }
 
-int flowerbed_add_soil_probe(struct flowerbed_t *fb, struct soil_probe_t *probe)
+int flowerbed_add_soil_probe(struct flowerbed_t *fb, uint8_t probe)
 {
+  for (int i = 0; i < FLOWERBED_PROBES_SIZE; i++)
+  {
+    if (fb->soilprobes[i] == probe)
+    {
+      return 0;
+    }
+  }
   for (int i = 0; i < FLOWERBED_PROBES_SIZE; i++)
   {
     if (fb->soilprobes[i] == 0xff)
     {
-      fb->soilprobes[i] = probe->id;
+      fb->soilprobes[i] = probe;
       return 0;
     }
   }
@@ -76,12 +122,12 @@ int flowerbed_add_soil_probe(struct flowerbed_t *fb, struct soil_probe_t *probe)
   return -1;
 }
 
-int flowerbed_remove_soil_probe(struct flowerbed_t *fb, struct soil_probe_t *probe)
+int flowerbed_remove_soil_probe(struct flowerbed_t *fb, uint8_t probe)
 {
   int i = 0;
   for ( ; i < FLOWERBED_PROBES_SIZE; i++)
   {
-    if (fb->soilprobes[i] == probe->id)
+    if (fb->soilprobes[i] == probe)
     {
       fb->soilprobes[i] = 0xff;
     }
@@ -308,7 +354,124 @@ int flowerbed_remove(struct flowerbed_t* fb)
     return -3;
   }
 
+  sys_dlist_remove(&fb->node);
+
   k_heap_free(&igc_heap, fb);
 
   return 0;
 }
+
+int flowerbed_save(struct flowerbed_t* fb)
+{
+  struct fs_file_t zfp;
+  fs_file_t_init(&zfp);
+
+  char filename[32];
+  int err = create_object_file_path(fb->id, "fb/", filename, sizeof(filename));
+  if (err)
+  {
+    return err;
+  }
+  err = save_object(filename, fb, sizeof(struct flowerbed_t), FLOWERBED_FILE_VERSION);
+  if (err)
+  {
+    LOG_ERR("Failed to write flowerbed to file '%s', err = %d", filename, err);
+    return -1;
+  }
+
+  return 0;
+}
+
+int flowerbed_load(uint8_t id, struct flowerbed_t** fb, bool reload)
+{
+  struct flowerbed_t *_fb = flowerbed_get_by_id(id);
+  if (_fb && !reload)
+  {
+    *fb = _fb;
+    return 0;
+  }
+
+  struct flowerbed_t *flowerbed;
+
+  int err = load_object_by_id(id, "fb/", (void **) &flowerbed, sizeof(struct flowerbed_t), FLOWERBED_FILE_VERSION);
+  if (err)
+  {
+    LOG_ERR("Failed to load flowerbed from file, err = %d", err);
+    return -1;
+  }
+
+  if (fb != NULL)
+  {
+    *fb = flowerbed;
+  }
+
+  if (_fb)
+  {
+    flowerbed_remove(_fb);
+  }
+
+  sys_dlist_append(&flowerbed_list, &flowerbed->node);
+
+  return 0;
+}
+
+int flowerbed_delete(uint8_t id)
+{
+  char filename[32];
+  int err = create_object_file_path(id, "fb/", filename, sizeof(filename));
+  if (err)
+  {
+    return err;
+  }
+  err = fs_unlink(filename);
+  return err;
+}
+
+extern struct fs_mount_t mp;
+int flowerbed_restore_id_count(void)
+{
+  char filename[32];
+  struct fs_dir_t zdp;
+
+  fs_dir_t_init(&zdp);
+
+  create_object_dir_path("fb", filename, sizeof(filename));
+
+  int err = fs_mkdir(filename);
+  if (!(err == 0 || err == -EEXIST))
+  {
+    LOG_ERR("Cannot create directory '%s', err = %d", filename, err);
+    return err;
+  }
+  err = fs_opendir(&zdp, filename);
+  if (err) {
+    LOG_ERR("Cannot open flowerbed directory '%s', err = %d", filename, err);
+    return err;
+  }
+
+  struct fs_dirent entry;
+
+  uint8_t new_id = 0;
+
+  fs_readdir(&zdp, &entry);
+  while (entry.name[0] != '\0')
+  {
+    if (entry.type == FS_DIR_ENTRY_FILE && strlen(entry.name) == 2)
+    {
+      uint8_t id;
+      hex2bin(entry.name, 2, &id, 1);
+      if (id > new_id)
+      {
+        new_id = id;
+      }
+    }
+
+    fs_readdir(&zdp, &entry);
+  }
+
+  idcount = new_id + 1;
+
+  return 0;
+}
+
+//SYS_INIT(flowerbed_restore_id_count, APPLICATION, 32);

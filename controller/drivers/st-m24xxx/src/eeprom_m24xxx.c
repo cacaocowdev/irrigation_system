@@ -57,8 +57,8 @@ static int eeprom_st_m24xxx_read(const struct device *dev, off_t offset, void *b
 		return -EINVAL;
   }
   
-  k_sem_take(&data->lock, K_FOREVER);
   k_mutex_lock(&data->mtx, K_FOREVER);
+  k_sem_take(&data->lock, K_FOREVER);
 
   // Depending on the ic BIT 1 and 2 of the I2C address are the most significant bits of the memory address
   uint8_t i2c_addr = eeprom_st_m24xxx_translate_addr(dev, offset);
@@ -84,8 +84,8 @@ static int eeprom_st_m24xxx_read(const struct device *dev, off_t offset, void *b
     LOG_ERR("Faild to read EEPROM (err %d)", err);
   }
 
-  k_mutex_unlock(&data->mtx);
   k_sem_give(&data->lock);
+  k_mutex_unlock(&data->mtx);
 
   return err;
 }
@@ -111,6 +111,7 @@ static int eeprom_st_m24xxx_write(const struct device *dev, off_t offset,
   err = eeprom_st_m24xxx_write_protect_set(dev, 0);
 	if (err) {
 		LOG_ERR("failed to write-enable EEPROM (err %d)", err);
+    k_mutex_unlock(&data->mtx);
 		return err;
 	}
 
@@ -130,7 +131,7 @@ static int eeprom_st_m24xxx_write(const struct device *dev, off_t offset,
     memcpy(&block[2], &((uint8_t *)buf)[buf_offset], count);
 
     err = i2c_write(config->i2c.bus, block, count+2, i2c_addr);
-    k_timer_start(&data->timer, K_MSEC(10), K_NO_WAIT);
+    k_timer_start(&data->timer, K_MSEC(20), K_NO_WAIT);
     if (err)
     {
       LOG_ERR("Failed to write to EEEPROM (err %d)", err);
@@ -146,7 +147,7 @@ cleanup:
 
   int err2 = eeprom_st_m24xxx_write_protect_set(dev, 1);
 	if (err2) {
-		LOG_ERR("failed to write-enable EEPROM (err %d)", err2);
+		LOG_ERR("failed to write-disable EEPROM (err %d)", err2);
 	}
   k_mutex_unlock(&data->mtx);
 

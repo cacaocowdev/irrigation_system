@@ -23,3 +23,34 @@ error_t parseInt16(char *start, uint16_t *value)
   }
   return 0;
 }
+
+uint16_t getRtcTimeMask(struct rtc_time *time)
+{
+  uint16_t mask = 0;
+  if (time->tm_mday != 99)
+  {
+    mask |= RTC_ALARM_TIME_MASK_MONTHDAY;
+  }
+
+  if (time->tm_wday != 99)
+  {
+    mask |= RTC_ALARM_TIME_MASK_WEEKDAY;
+  }
+
+  if (time->tm_hour != 99)
+  {
+    mask |= RTC_ALARM_TIME_MASK_HOUR;
+  }
+
+  if (time->tm_min != 99)
+  {
+    mask |= RTC_ALARM_TIME_MASK_MINUTE;
+  }
+
+  if (time->tm_sec != 99)
+  {
+    mask |= RTC_ALARM_TIME_MASK_SECOND;
+  }
+
+  return mask;
+}

@@ -1,18 +1,20 @@
-#include "common.h"
-
 #ifndef __IGC_VALVE_H__
 #define __IGC_VALVE_H__
+
+#include "common.h"
 
 #define ADDRESS_RANGE_MIN 0x0f
 #define ADDRESS_RANGE_MAX (0x0f + 16)
 #define ADDRESS_RANGE (ADDRESS_RANGE_MAX - ADDRESS_RANGE_MIN + 1)
-#define INFO_REGISTER 0x1
-#define STATUS_REGISTER 0x2
-#define POSITION_REGISTER 0x3
-#define CALIBRATION_COIL 0x1
-#define MOTOR_ERROR_COIL 0x2
+#define VALVE_REGISTER_INFO 0x1
+#define VALVE_REGISTER_POSITION 0x2
+#define VALVE_REGISTER_QUARTER_TURN_TIME 0x2
+#define VALVE_REGISTER_CALIBRATE 0x4
+#define VALVE_REGISTER_CALIBRATION 0x5
+#define VALVE_REGISTER_STATUS 0x6
+#define VALVE_REGISTER_RESET_MOTOR_ERROR 0x7
 
-#define VALVE_DEVICE_ID 0x11
+#define VALVE_DEVICE_ID 0x1
 
 struct valve_t
 {
@@ -34,12 +36,12 @@ struct valve_status_t {
         unsigned modbus_tx : 1;
         unsigned modbus_tx_err : 1;
         unsigned motor_running : 1;
+        unsigned motor_calibrating : 1;
         unsigned addr_rdy : 1;
         unsigned motor_err : 1;
+        unsigned motor_calibrated : 1;
         unsigned modbus_rxing : 1;
         unsigned modbus_wue : 1;
-        unsigned motor_calibrating : 1;
-        unsigned motor_calibrated : 1;
     };
   };
 };

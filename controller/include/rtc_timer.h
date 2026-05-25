@@ -1,3 +1,6 @@
+#ifndef __IGC_RTC_TIMER_H__
+#define __IGC_RTC_TIMER_H__
+
 #include <zephyr/kernel.h>
 #include <stdint.h>
 #include <time.h>
@@ -18,3 +21,5 @@ struct rtc_timer_t
 
 int rtc_timer_start_fixed(struct rtc_timer_t *timer, uint16_t mask, struct rtc_time *timeptr);
 int rtc_timer_start_periodic(struct rtc_timer_t *timer, uint16_t mask, struct rtc_time *period);
+
+#endif // __IGC_RTC_TIMER_H__

@@ -32,9 +32,9 @@ error_t valve_discover()
 
   modbus_get_client(&iface);
 
-  for (int node = ADDRESS_RANGE_MIN; node <= ADDRESS_RANGE_MAX; node++)
+  for (uint16_t node = ADDRESS_RANGE_MIN; node <= ADDRESS_RANGE_MAX; node++)
   {
-    err = modbus_read_holding_regs(iface, node, INFO_REGISTER, &holding_reg, 1);
+    err = modbus_read_holding_regs(iface, node, VALVE_REGISTER_INFO, &holding_reg, 1);
     struct valve_t *v_peek = valve_get_by_id(node);
     
     if (!err)
@@ -77,7 +77,7 @@ error_t valve_discover()
 
 error_t valve_list(struct valve_t **valves, size_t *len, size_t offset)
 {
-  sys_dnode_t *first = sys_dlist_get(&_valve_list);
+  sys_dnode_t *first = sys_dlist_peek_head(&_valve_list);
   while (offset && first != NULL)
   {
     first = sys_dlist_peek_next(&_valve_list, first);
@@ -131,7 +131,7 @@ error_t valve_read(struct valve_t *valve, uint8_t *position)
 
   modbus_get_client(&iface);
 
-  err = modbus_read_holding_regs(iface, valve->id, POSITION_REGISTER,&holding_reg, 1);
+  err = modbus_read_holding_regs(iface, valve->id, VALVE_REGISTER_POSITION,&holding_reg, 1);
 
   if (err)
   {
@@ -143,25 +143,7 @@ error_t valve_read(struct valve_t *valve, uint8_t *position)
 
 error_t valve_status(struct valve_t *valve, struct valve_status_t *status)
 {
-  uint16_t holding_reg;
-  int iface;
-  int err;
-
-  if (valve == NULL)
-  {
-     return 1;
-  }
-
-  modbus_get_client(&iface);
-
-  err = modbus_read_holding_regs(iface, valve->id, STATUS_REGISTER,&holding_reg, 1);
-
-  if (err)
-  {
-    return err;
-  }
-  status->reg = holding_reg;
-  return 0;
+  return valve_read_register(valve, VALVE_REGISTER_STATUS, &status->reg);
 }
 
 error_t valve_poll_status(struct valve_t *valve, uint16_t status_mask, uint16_t value, struct valve_status_t *status_out, k_timeout_t timeout)
@@ -230,31 +212,17 @@ error_t valve_write(struct valve_t *valve, uint8_t position)
   {
     return -2;
   }
-  int iface;
-  modbus_get_client(&iface);
-  return modbus_write_holding_reg(iface, valve->id, POSITION_REGISTER, position);
+  return valve_write_register(valve, VALVE_REGISTER_POSITION, position);
 }
 
 error_t valve_calibrate(struct valve_t *valve)
 {
-  int iface;
-  if (valve == NULL)
-  {
-     return 1;
-  }
-  modbus_get_client(&iface);
-  return modbus_write_coil(iface, valve->id, CALIBRATION_COIL, true);
+  return valve_write_register(valve, VALVE_REGISTER_CALIBRATE, true);
 }
 
 error_t valve_clear_motor_error(struct valve_t *valve)
 {
-  int iface;
-    if (valve == NULL)
-  {
-     return 1;
-  }
-  modbus_get_client(&iface);
-  return modbus_write_coil(iface, valve->id, MOTOR_ERROR_COIL, true);
+  return valve_write_register(valve, VALVE_REGISTER_RESET_MOTOR_ERROR, true);
 }
 
 error_t valve_remove(struct valve_t *valve)

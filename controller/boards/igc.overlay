@@ -89,12 +89,12 @@
     status = "okay";
     compatible = "st,m24xxx";
     reg = <0x50>;
-    size = <0x40000>;
+    size = <0x20000>;
     disk {
       status = "okay";
       compatible = "zephyr,eeprom-disk";
       disk-name = "EEPROM";
-      sector-size = <512>;
+      sector-size = <256>;
       sector-count = <512>;
     };
   };
