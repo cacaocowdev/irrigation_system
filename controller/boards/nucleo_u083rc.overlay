@@ -35,7 +35,6 @@
     toggle-gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
     is-sensing;
     resistance = <500>;
-
   };
 };
 

@@ -10,7 +10,7 @@ if IGC_POWER_OUTPUT
 
 config IGC_POWER_OUTPUT_INIT_PRIORITY
         int "Power output driver init priority"
-        default 32
+        default 64
         help
           Init priority
 

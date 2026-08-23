@@ -3,6 +3,18 @@ source "Kconfig.zephyr"
 menuconfig IGC_VALVE
   bool "Irrigation Controller Valve"
 
+config IGC_HEAP_SIZE
+        int "Size of IGC Heap"
+        default 1024
+        help
+          IGC heap size
+
+config IGC_IRRIGATION_QUEUE_STACK_SIZE
+        int "Size of irrigation work queue stack size"
+        default 1024
+        help
+          IGC heap size
+
 if IGC_VALVE
 module = IGC_VALVE
 module-str = Irrigation Controller Valve

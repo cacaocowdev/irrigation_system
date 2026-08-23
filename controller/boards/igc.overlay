@@ -27,34 +27,107 @@
     };
   };
 
+  /* Sensor 1 IN = PA0, EN = PC13 */
   power_output1 {
     compatible = "power-output";
     status = "okay";
     toggle-gpios = <&gpioc 13 GPIO_ACTIVE_HIGH>;
+    is-sensing;
+    resistance = <100>;
+    io-channels = <&adc1 4>;
   };
 
 
+  /* Sensor 2 IN = PA4, EN = PA1 */
   power_output2 {
     compatible = "power-output";
     status = "okay";
     toggle-gpios = <&gpioa 1 GPIO_ACTIVE_HIGH>;
     is-sensing;
     resistance = <500>;
-
+    io-channels = <&adc1 8>;
   };
 
+  /* Sensor 3 IN = PB0, EN = PC2 */
   power_output3 {
     compatible = "power-output";
     status = "okay";
     toggle-gpios = <&gpioc 2 GPIO_ACTIVE_HIGH>;
   };
 
+  /* Sensor 4 EN = PC3 */
   power_output4 {
     compatible = "power-output";
     status = "okay";
     toggle-gpios = <&gpioc 3 GPIO_ACTIVE_HIGH>;
   };
+
+  ps_board {
+    compatible = "power-board";
+    status = "okay";
+    adc = <&batadc>;
+
+    v12-en-gpios = <&gpioa 8 GPIO_ACTIVE_HIGH>;
+    v24-en-gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
+
+    stats-gpios = <&gpioa 7 GPIO_ACTIVE_HIGH>, <&gpiob 12 GPIO_ACTIVE_HIGH>;
+
+    ch-term-en-gpios = <&gpioc 7 GPIO_ACTIVE_HIGH>;
+    bat-bal-pwm-gpios = <&gpioa 15 GPIO_ACTIVE_HIGH>;
+    bat-bal-en-gpios = <&gpiob 7 GPIO_ACTIVE_HIGH>;
+
+    bat-sel-en-gpios = <&gpioc 11 GPIO_ACTIVE_HIGH>;
+    bat-sel-gpios = <&gpioa 8 GPIO_ACTIVE_HIGH>,
+                    <&gpioc 12 GPIO_ACTIVE_HIGH>,
+                    <&gpioc 10 GPIO_ACTIVE_HIGH>;
+/*
+
+  power supply board
+  +12V EN PA8
+  +24V EN PB1
+  STAT1 = PA7
+  STAT2 = PB12
   
+  CH_TERM_EN = PC7
+
+  BAT_BAL_PWM = PA15
+  BAT_BAL_EN = PB7
+
+  BAT_SEL_EN = PC11
+  BAT_SEL_A = PD2   
+  BAT_SEL_B = PC12 
+  BAT_SEL_C = PC10   
+
+
+
+*/
+  };
+};
+
+&rcc {
+	clocks = <&clk_hsi>;
+	clock-frequency = <DT_FREQ_M(16)>;
+	ahb-prescaler = <1>;
+	apb1-prescaler = <1>;
+};
+
+&adc1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+  channel1@4 {
+    reg = <4>;
+    zephyr,gain = "ADC_GAIN_1";
+    zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+  };
+  channel1@8 {
+    reg = <8>;
+    zephyr,gain = "ADC_GAIN_1";
+    zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+  };
 };
 
 &usart2 { // TX: PA2, RX: PA3
@@ -98,6 +171,14 @@
       sector-count = <512>;
     };
   };
+
+
+  batadc: ads1117@48 {
+    reg = <0x48>;
+    status = "okay";
+    compatible = "ti,ads1115";
+    #io-channel-cells = <1>;
+  };
 };
 
 &spi1 {
@@ -129,31 +210,4 @@
 
 /* misc
   PWR_BTN = PC8
-*/
-
-/*
-  power supply board
-  +12V EN PA8
-  +24V EN PB1
-  STAT1 = PA7
-  STAT2 = PB12
-  
-  CH_TERM_EN = PC7
-
-  BAT_BAL_PWM = PA15
-  BAT_BAL_EN = PB7
-
-  BAT_SEL_EN = PC11
-  BAT_SEL_A = PD2   
-  BAT_SEL_B = PC12 
-  BAT_SEL_C = PC10   
-  
-*/
-
-/*
-  Sensors
-  Sensor 1 IN = PA0, EN = PC13
-  Sensor 2 IN = PA4, EN = PA1
-  Sensor 3 IN = PB0, EN = PC2
-  Sensor 4 EN = PC3
 */

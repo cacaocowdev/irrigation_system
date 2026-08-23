@@ -36,7 +36,7 @@ int cmd_flowerbed_show(const struct shell *sh, size_t argc, char **argv)
     return 0;
   }
 
-  shell_print(sh, "{\n\r\tid: %d,\r\n\tpump_id: %d,\r\n\tsoilprobes: [", fb->id, fb->pump_id);
+  shell_print(sh, "{\n\r\tid: %d,\r\n\tpump_id: %d,\r\n\tpump_duration: %d\r\n\tsoilprobes: [", fb->id, fb->pump_id, fb->pump_duration);
   for (int i = 0; i < FLOWERBED_PROBES_SIZE; i++)
   {
     shell_print(sh, "0x%02x, ", fb->soilprobes[i]);
@@ -159,6 +159,29 @@ int cmd_flowerbed_set_pump(const struct shell *sh, size_t argc, char **argv)
   }
 
   fb->pump_id = pump_id;
+
+  return 0;
+}
+
+
+int cmd_flowerbed_set_pump_duration(const struct shell *sh, size_t argc, char **argv)
+{
+  uint8_t id;
+  uint16_t duration;
+  int err = parseInt(argv[1], &id);
+  ASSERT_SHELL_ERROR("Could not read id: %s", argv[1]);
+
+  err = parseInt16(argv[2], &duration);
+  ASSERT_SHELL_ERROR("Could not read duration: %s", argv[2]);
+
+  struct flowerbed_t *fb = flowerbed_get_by_id(id);
+  if (fb == NULL)
+  {
+    shell_error(sh, "Could not find flowerbed with id: %d", id);
+    return 0;
+  }
+
+  fb->pump_duration = duration;
 
   return 0;
 }
@@ -415,6 +438,7 @@ SHELL_STATIC_SUBCMD_SET_CREATE(sub_cmd_flowerbed,
   SHELL_CMD_ARG(load, NULL, "Load flowerbed from persistent memory", cmd_flowerbed_load, 2, 1),
   SHELL_CMD_ARG(save, NULL, "Save flowerbed to persistent memory", cmd_flowerbed_save, 2, 0),
   SHELL_CMD_ARG(set_pump, NULL, "Set pump for flowerbed", cmd_flowerbed_set_pump, 3, 0),
+  SHELL_CMD_ARG(set_pump_duration, NULL, "Set duration for flowerbed", cmd_flowerbed_set_pump_duration, 3, 0),
   SHELL_CMD_ARG(add_valve, NULL, "Add valve to flowerbed", cmd_flowerbed_add_valve, 4, 0),
   SHELL_CMD_ARG(remove_valve, NULL, "Remove valve from flowerbed", cmd_flowerbed_remove_valve, 3, 0),
   SHELL_CMD_ARG(add_probe, NULL, "Add soil probe for flowerbed", cmd_flowerbed_add_probe, 3, 0),

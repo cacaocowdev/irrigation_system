@@ -184,6 +184,13 @@ int flowerbed_read_soil_humidity(struct flowerbed_t *fb, uint16_t *measurement)
   uint8_t probe_count = 0;
   uint8_t probe_count_total = 0;
   struct soil_probe_t *probes[FLOWERBED_PROBES_SIZE];
+
+  err = soil_probe_discover();
+  if (err)
+  {
+    LOG_ERR("Could not discover soil probes, err: %d", err);
+  }
+
   for (int i = 0; i < FLOWERBED_PROBES_SIZE; i++)
   {
     if (fb->soilprobes[i] == 0xff)
@@ -221,15 +228,24 @@ int flowerbed_read_soil_humidity(struct flowerbed_t *fb, uint16_t *measurement)
     return -1;
   }
 
+  struct soil_probe_status_t status;
+  status.measuring = 1;
   for (int i = 0; i < probe_count; i++)
   {
-    err = soil_probe_read(probes[i], &measurements[m_count]);
+    struct soil_probe_t *p = probes[i];
+    err = soil_probe_poll_status(p, status.reg, 0, NULL, K_SECONDS(10));
     if (err)
     {
-      LOG_ERR("Failed to read soil probe 0x%02x, err: %d", probes[i]->id, err);
+      LOG_ERR("Failed to poll soil probe 0x%02x after calibration, err: %d", p->id, err);
+      return -4;
+    }
+    err = soil_probe_read(p, &measurements[m_count]);
+    if (err)
+    {
+      LOG_ERR("Failed to read soil probe 0x%02x, err: %d", p->id, err);
       continue;
     }
-    probes[m_count] = probes[i];
+    probes[m_count] = p;
     m_count++;
   }
 
@@ -241,7 +257,7 @@ int flowerbed_read_soil_humidity(struct flowerbed_t *fb, uint16_t *measurement)
 
   for (int i = 0; i < m_count; i++)
   {
-    soil_probe_normalize_measurement(probes[i], &measurement[i]);
+    soil_probe_normalize_measurement(probes[i], &measurements[i]);
   }
 
   return flowerbed_calculate_soil_readout(fb, measurements, m_count, measurement);

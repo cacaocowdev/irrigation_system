@@ -20,3 +20,7 @@ properties:
     type: int
     default: 0
     description: sense resistor value
+  io-channels:
+    type: phandle-array
+    required: false
+    description: Phandle to an ADC channel.

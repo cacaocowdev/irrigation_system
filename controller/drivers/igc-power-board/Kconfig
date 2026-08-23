@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+
+menuconfig IGC_POWER_BOARD
+        bool "IGC power board driver"
+        default y
+        help
+          Enable support for power board driver
+
+if IGC_POWER_BOARD
+
+config IGC_POWER_BOARD_INIT_PRIORITY
+        int "Power board driver init priority"
+        default 128
+        help
+          Init priority
+
+module = IGC_POWER_BOARD
+module-str = igc power board
+source "subsys/logging/Kconfig.template.log_config"
+
+endif

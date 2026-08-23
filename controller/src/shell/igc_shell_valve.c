@@ -7,6 +7,26 @@
 int cmd_valve_list(const struct shell *sh, size_t argc, char **argv)
 {
   shell_print(sh, "List of valves");
+  int err;
+  struct valve_t *valves[5];
+  size_t len;
+  size_t offset = 0;
+  do {
+    len = 5;
+    err = valve_list(valves, &len, offset);
+    if (err)
+    {
+      shell_error(sh, "Failed to iterate over valves: %d", err);
+      return 0;
+    }
+    offset += len;
+
+    for (int i = 0; i < len; i++)
+    {
+      shell_print(sh, "ID = 0x%02x, positions = %d", valves[i]->id, valves[i]->positions);
+
+    }
+  } while (len);
   return 0;
 }
 

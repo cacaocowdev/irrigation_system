@@ -92,6 +92,61 @@ error_t soil_probe_list(struct soil_probe_t **soil_probes, size_t *len, size_t o
   return 0;
 }
 
+error_t soil_probe_status(struct soil_probe_t *soil_probe, struct soil_probe_status_t *status)
+{
+  uint16_t reg = 0;
+  error_t err = soil_probe_read_register(soil_probe, SOIL_PROBE_REGISTER_STATUS, &reg);
+  if (err)
+  {
+    return err;
+  }
+  status->reg = 0xff & reg;
+  return 0;
+}
+
+error_t soil_probe_poll_status(struct soil_probe_t *soil_probe, uint16_t status_mask, uint16_t value, struct soil_probe_status_t *status_out, k_timeout_t timeout)
+{
+  int err;
+  bool satisfied = false;
+  struct soil_probe_status_t status;
+
+  if (soil_probe == NULL)
+  {
+     return 1;
+  }
+
+  k_timepoint_t end = sys_timepoint_calc(timeout);
+  do {
+    err = soil_probe_status(soil_probe, &status);
+    if (err)
+    {
+      LOG_ERR("Failed to poll status of soil probe 0x%02x, err: %d", soil_probe->id, err);
+      return -1;
+    }
+    if ((status.reg & status_mask) == value)
+    {
+      satisfied = true;
+      break;
+    }
+    
+    if (sys_timepoint_expired(end))
+    {
+      return -2;
+    }
+
+    k_timeout_t sleep = K_MSEC(50);
+    k_timeout_t max_sleep = sys_timepoint_timeout(end);
+
+    k_sleep(sleep.ticks < max_sleep.ticks ? sleep : max_sleep);
+  } while (!satisfied);
+
+  if (status_out != NULL)
+  {
+    status_out->reg = status.reg;
+  }
+  return 0;
+}
+
 error_t soil_probe_count(size_t *len)
 {
   *len = sys_dlist_len(&_soil_probe_list);
@@ -164,5 +219,27 @@ error_t soil_probe_normalize_measurement(struct soil_probe_t *soil_probe, uint16
 
 error_t soil_probe_init(void)
 {
+  return 0;
+}
+
+error_t soil_probe_read_register(struct soil_probe_t *soil_probe, uint16_t reg, uint16_t *data)
+{
+  uint16_t holding_reg;
+  int iface;
+  int err;
+  if (soil_probe == NULL)
+  {
+     return 1;
+  }
+
+  modbus_get_client(&iface);
+
+  err = modbus_read_holding_regs(iface, soil_probe->id, reg, &holding_reg, 1);
+
+  if (err)
+  {
+    return err;
+  }
+  *data = holding_reg;
   return 0;
 }

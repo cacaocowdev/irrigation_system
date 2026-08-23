@@ -1,5 +1,6 @@
 #include <zephyr/shell/shell.h>
 #include <zephyr/sys/util.h>
+#include <zephyr/device.h>
 #include "igc_shell_common.h"
 #include "power_output.h"
 #include "pump.h"
@@ -219,6 +220,24 @@ int cmd_pump_status(const struct shell *sh, size_t argc, char **argv)
   return 0;
 }
 
+int cmd_pump_read(const struct shell *sh, size_t argc, char **argv)
+{
+  // Parse pump id
+  uint8_t id;
+  int err = parseInt(argv[1], &id);
+  ASSERT_SHELL_ERROR("Could not read id: %s", argv[1]);
+  const struct device *dev;
+  err = power_output_get_by_idx(id, &dev);
+  ASSERT_SHELL_ERROR("Power output with id %d does not exist, err = %d", id, err);
+
+  uint32_t readout = 0;
+  err = power_output_read(dev, &readout);
+  ASSERT_SHELL_ERROR("Could not read power output with id %d, err = %d", id, err);
+
+  shell_print(sh, "Readout: %d", readout);
+  return 0;
+}
+
 SHELL_STATIC_SUBCMD_SET_CREATE(sub_cmd_pump,
   SHELL_CMD_ARG(list, NULL, "List all pumps", cmd_pump_list, 1, 0),
   SHELL_CMD_ARG(create, NULL, "Create new pump", cmd_pump_create, 2, 0),
@@ -229,7 +248,8 @@ SHELL_STATIC_SUBCMD_SET_CREATE(sub_cmd_pump,
   SHELL_CMD_ARG(save, NULL, "Save pump to file", cmd_pump_save, 2, 0),
   SHELL_CMD_ARG(load, NULL, "Load pump from file", cmd_pump_load, 2, 1),
   SHELL_CMD_ARG(delete, NULL, "Delete pump from persistant memory", cmd_pump_delete, 2, 0),
+  SHELL_CMD_ARG(read, NULL, "Read power output of pump", cmd_pump_read, 2, 0),
   SHELL_SUBCMD_SET_END
 );
 
-SHELL_CMD_REGISTER(pump, &sub_cmd_pump, "Soil probe control", NULL);
+SHELL_CMD_REGISTER(pump, &sub_cmd_pump, "Pump control", NULL);

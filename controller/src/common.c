@@ -2,6 +2,7 @@
 #include <string.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/fs/fs.h>
+#include "common.h"
 
 LOG_MODULE_REGISTER(common, CONFIG_IGC_FLOWERBED_LOG_LEVEL);
 

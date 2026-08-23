@@ -11,9 +11,7 @@ struct k_work_queue_config irrigation_queue_cfg = {
   .work_timeout_ms = 0
 };
 
-#define IRRIGATION_QUEUE_STACK_SIZE 512
-
-K_THREAD_STACK_DEFINE(irrigation_queue_stack, IRRIGATION_QUEUE_STACK_SIZE);
+K_THREAD_STACK_DEFINE(irrigation_queue_stack, CONFIG_IGC_IRRIGATION_QUEUE_STACK_SIZE);
 
 LOG_MODULE_REGISTER(igc_watering_manager, CONFIG_IGC_FLOWERBED_LOG_LEVEL);
 
@@ -136,7 +134,7 @@ void watering_manager_error(struct irrigation_work_t *task)
 {
   if (task->timer.period_mask == 0)
   {
-    
+    watering_manager_done(task);
   }
 }
 
@@ -159,7 +157,7 @@ int watering_manager_load(void)
 int watering_manager_init(void)
 {
   k_work_queue_init(&irrigation_queue);
-  k_work_queue_start(&irrigation_queue, irrigation_queue_stack, IRRIGATION_QUEUE_STACK_SIZE, 0, &irrigation_queue_cfg);
+  k_work_queue_start(&irrigation_queue, irrigation_queue_stack, CONFIG_IGC_IRRIGATION_QUEUE_STACK_SIZE, 0, &irrigation_queue_cfg);
 
   return 0;
 }

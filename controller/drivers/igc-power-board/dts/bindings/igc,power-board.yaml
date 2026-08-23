@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Irrigation controller, power board definition
+
+compatible: "power-board"
+
+include: base.yaml
+
+properties:
+  adc:
+    type: phandle
+    description: |
+      ADC on the power board measuring battery cell capacity
+  
+  v12-en-gpios:
+    type: phandle-array
+    description: |
+      Enable 12V pin
+
+  v24-en-gpios:
+    type: phandle-array
+    description: |
+      Enable 24V pin
+
+  stats-gpios:
+    type: phandle-array
+    description: |
+      MQ24 status pins
+
+  ch-term-en-gpios:
+    type: phandle-array
+    description: |
+      MQ24 status pins
+
+  bat-bal-pwm-gpios:
+    type: phandle-array
+    description: |
+      MQ24 status pins
+
+  bat-bal-en-gpios:
+    type: phandle-array
+    description: |
+      MQ24 status pins
+
+  bat-sel-en-gpios:
+    type: phandle-array
+    description: |
+      BQ24650 status pins
+
+  bat-sel-gpios:
+    type: phandle-array
+    description: |
+      MQ24 status pins
+  

@@ -24,9 +24,7 @@
 
 LOG_MODULE_REGISTER(igc_controller, LOG_LEVEL_INF);
 
-#define HEAP_SIZE 512
-
-K_HEAP_DEFINE(igc_heap, HEAP_SIZE);
+K_HEAP_DEFINE(igc_heap, CONFIG_IGC_HEAP_SIZE);
 
 static FATFS fat_fs;
 struct fs_mount_t mp = {
@@ -120,6 +118,13 @@ int main(void)
 			LOG_INF("Updated system time!");
 		}
 	}
+
+	LOG_INF("Size of flowerbed:\t%d", sizeof(struct flowerbed_t));
+	LOG_INF("Size of pump:\t%d", sizeof(struct pump_t));
+	LOG_INF("Size of valve:\t%d", sizeof(struct valve_t));
+	LOG_INF("Size of soil probe:\t%d", sizeof(struct soil_probe_t));
+	LOG_INF("Size of sem:\t%d", sizeof(struct k_sem));
+	LOG_INF("Size of timer:\t%d", sizeof(struct k_timer));
 
 
 	return 0;
