@@ -66,7 +66,7 @@
     compatible = "power-board";
     status = "okay";
     adc = <&batadc>;
-
+    io-channels = <&batadc 0>, <&batadc 2>, <&batadc 1>;
     v12-en-gpios = <&gpioa 8 GPIO_ACTIVE_HIGH>;
     v24-en-gpios = <&gpiob 1 GPIO_ACTIVE_HIGH>;
 
@@ -178,6 +178,46 @@
     status = "okay";
     compatible = "ti,ads1115";
     #io-channel-cells = <1>;
+    #size-cells = <0>;
+    #address-cells = <1>;
+
+    // battery cell channel
+    channel0@0 {
+      reg = <0>;
+      status = "okay";
+      
+      zephyr,gain = "ADC_GAIN_1";
+      zephyr,reference = "ADC_REF_INTERNAL";
+		  zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		  zephyr,resolution = <12>;
+      zephyr,input-positive = <0>;
+    };
+
+    // solar ref
+    channel1@1 {
+      reg = <1>;
+      status = "okay";
+      
+      zephyr,gain = "ADC_GAIN_1";
+      zephyr,reference = "ADC_REF_INTERNAL";
+		  zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		  zephyr,resolution = <12>;
+      zephyr,input-positive = <1>;
+    };
+
+    // battery pack channel
+    channel2@2 {
+      reg = <2>;
+      status = "okay";
+      
+      zephyr,gain = "ADC_GAIN_1";
+      zephyr,reference = "ADC_REF_INTERNAL";
+		  zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		  zephyr,resolution = <12>;
+      zephyr,input-positive = <2>;
+    };
+
+    // solar panel voltage
   };
 };
 

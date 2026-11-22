@@ -65,6 +65,7 @@ struct water_level_sensor_t *water_level_sensor_get_by_id(uint8_t id)
 int water_level_sensor_read_raw(struct water_level_sensor_t *water_level_sensor, uint32_t *v)
 {
 
+  return 0;
 }
 
 int water_level_sensor_read(struct water_level_sensor_t *sensor, uint32_t *v)
